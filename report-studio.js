@@ -28,6 +28,12 @@
     const number = Number(text);
     return Number.isFinite(number) ? number : null;
   }
+  function formatMetric(value, operation) {
+    const formatter = operation === "average" || operation === "share"
+      ? new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 })
+      : nf;
+    return formatter.format(value) + (operation === "share" ? "%" : "");
+  }
   function detectDelimiter(text) {
     const line = (text.replace(/^\uFEFF/, "").split(/\r?\n/).find(function (s) { return s.trim(); }) || "");
     const candidates = [",", ";", "\t"];
@@ -131,7 +137,7 @@
     controls.innerHTML =
       '<div class="advanced-title"><span>03</span><div><b>Pengaturan lanjutan</b><small>Filter, metode hitung, dan format dokumen</small></div></div>' +
       '<div class="advanced-grid">' +
-      '<label>Metode perhitungan<select id="aggregation"><option value="sum">Jumlahkan (SUM)</option><option value="count">Hitung baris (COUNT)</option><option value="average">Rata-rata (AVERAGE)</option><option value="min">Nilai terkecil (MIN)</option><option value="max">Nilai terbesar (MAX)</option></select></label>' +
+      '<label>Metode perhitungan<select id="aggregation"><option value="sum">Jumlahkan (SUM)</option><option value="count">Hitung baris (COUNT)</option><option value="average">Rata-rata (AVERAGE)</option><option value="share">Persentase dari total (%)</option><option value="min">Nilai terkecil (MIN)</option><option value="max">Nilai terbesar (MAX)</option></select></label>' +
       '<label>Urutan hasil<select id="sortOrder"><option value="label-asc">Nama kelompok A–Z</option><option value="label-desc">Nama kelompok Z–A</option><option value="value-desc">Nilai terbesar</option><option value="value-asc">Nilai terkecil</option></select></label>' +
       '<label>Filter berdasarkan kolom<select id="filterColumn" disabled><option value="">Semua data</option></select></label>' +
       '<label>Operator filter<select id="filterOperator"><option value="contains">Mengandung teks</option><option value="equals">Sama dengan</option><option value="not_equals">Tidak sama dengan</option><option value="gt">Lebih besar dari</option><option value="gte">Lebih besar / sama</option><option value="lt">Lebih kecil dari</option><option value="lte">Lebih kecil / sama</option><option value="empty">Kosong</option><option value="not_empty">Tidak kosong</option></select></label>' +
@@ -192,10 +198,15 @@
       if (operation === "count") value = item.rows;
       else if (operation === "sum") value = item.sum;
       else if (operation === "average") value = item.count ? item.sum / item.count : 0;
+      else if (operation === "share") value = item.sum;
       else if (operation === "min") value = item.min === null ? 0 : item.min;
       else if (operation === "max") value = item.max === null ? 0 : item.max;
       return { kelompok: item.label, nilai: value, jumlahBaris: item.rows, nilaiValid: item.count };
     });
+    if (operation === "share") {
+      const grandTotal = output.reduce(function (sum, item) { return sum + item.nilai; }, 0);
+      output.forEach(function (item) { item.nilai = grandTotal ? item.nilai / grandTotal * 100 : 0; });
+    }
     const sort = $("sortOrder").value;
     output.sort(function (a, b) {
       if (sort === "label-desc") return b.kelompok.localeCompare(a.kelompok, "id", {numeric:true});
@@ -208,13 +219,14 @@
   function renderAggregate(groups, filteredCount) {
     const operation = $("aggregation").value;
     const metric = $("measureBy").value || "Jumlah Baris";
-    const method = {sum:"Jumlah",count:"Jumlah Baris",average:"Rata-rata",min:"Minimum",max:"Maksimum"}[operation];
+    const method = {sum:"Jumlah",count:"Jumlah Baris",average:"Rata-rata",share:"Persentase",min:"Minimum",max:"Maksimum"}[operation];
     const includeSourceCount = operation !== "count";
     const body = groups.map(function (item) {
-      return "<tr><td>" + esc(item.kelompok) + '</td><td class="number">' + nf.format(item.nilai) + (includeSourceCount ? '</td><td class="number">' + nf.format(item.jumlahBaris) : "") + "</td></tr>";
+      return "<tr><td>" + esc(item.kelompok) + '</td><td class="number">' + formatMetric(item.nilai, operation) + (includeSourceCount ? '</td><td class="number">' + nf.format(item.jumlahBaris) : "") + "</td></tr>";
     }).join("");
     let overall = 0;
     if (operation === "count" || operation === "sum") overall = operation === "count" ? filteredCount : groups.reduce(function (sum, item) { return sum + item.nilai; }, 0);
+    else if (operation === "share") overall = groups.some(function (item) { return item.nilai > 0; }) ? 100 : 0;
     else if (operation === "average") {
       const validCount = groups.reduce(function (sum, item) { return sum + item.nilaiValid; }, 0);
       const weightedSum = groups.reduce(function (sum, item) { return sum + item.nilai * item.nilaiValid; }, 0);
@@ -226,7 +238,7 @@
       const valid = groups.filter(function (item) { return item.nilaiValid > 0; });
       overall = valid.length ? valid.reduce(function (value, item) { return Math.max(value, item.nilai); }, -Infinity) : 0;
     }
-    const metricLabel = operation === "count" ? "Jumlah Baris" : method + " " + metric;
+    const metricLabel = operation === "count" ? "Jumlah Baris" : operation === "share" ? "Persentase " + metric + " (%)" : method + " " + metric;
     state.reportRows = groups.map(function (item) {
       const obj = {};
       obj[$("groupBy").value || "Kelompok"] = item.kelompok;
@@ -265,7 +277,7 @@
     const top = groups.slice().sort(function (a, b) { return b.nilai - a.nilai; }).slice(0, 15);
     const bars = top.map(function (item) {
       const width = Math.max(1, item.nilai / max * 100);
-      return '<div class="bar-row"><span class="bar-label" title="' + esc(item.kelompok) + '">' + esc(item.kelompok) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + width + '%"></div></div><b class="bar-number">' + nf.format(item.nilai) + "</b></div>";
+      return '<div class="bar-row"><span class="bar-label" title="' + esc(item.kelompok) + '">' + esc(item.kelompok) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + width + '%"></div></div><b class="bar-number">' + formatMetric(item.nilai, $("aggregation").value) + "</b></div>";
     }).join("");
     return '<div class="chart"><h3>Grafik ' + esc($("aggregation").selectedOptions[0].text) + '</h3><div class="bar-list">' + bars + "</div></div>";
   }
