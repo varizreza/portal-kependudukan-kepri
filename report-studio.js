@@ -1036,11 +1036,314 @@
     }).join("");
     updateFilterColumns();
   }
+
+  function parseNaturalReportRequest(raw) {
+    const text = String(raw || "").trim();
+    if (!text) throw new Error("Tulis permintaan laporan terlebih dahulu.");
+    const norm = normalizeHeader(text);
+
+    const categoryRules = [
+      { key: "kelahiran", test: /akta\s*(kelahiran|lahir)|kelahiran|bayi\s*lahir/i },
+      { key: "usiasekolah", test: /usia\s*sekolah|anak\s*sekolah/i },
+      { key: "pendidikan", test: /pendidikan|ijazah|sekolah\s*terakhir/i },
+      { key: "perkawinan", test: /perkawinan|status\s*kawin|status\s*pernikahan/i },
+      { key: "ktp", test: /ktp[\s-]*el|ktp\s*elektronik|wajib\s*ktp|perekaman\s*ktp/i },
+      { key: "kia", test: /\bkia\b|kartu\s*identitas\s*anak/i },
+      { key: "kk", test: /\bkk\b|kartu\s*keluarga|kepala\s*keluarga/i },
+      { key: "umur", test: /struktur\s*umur|kelompok\s*umur|penduduk\s*menurut\s*umur/i },
+      { key: "penduduk", test: /penduduk|kependudukan/i }
+    ];
+    let category = "";
+    for (let i = 0; i < categoryRules.length; i++) {
+      if (categoryRules[i].test.test(text)) { category = categoryRules[i].key; break; }
+    }
+    if (!category) category = $("adminSourceCategory") && $("adminSourceCategory").value || "penduduk";
+
+    const yearMatch = text.match(/\b(20\d{2})\b/);
+    const year = yearMatch ? yearMatch[1] : ($("adminSourceYear") && $("adminSourceYear").value || "");
+
+    const semesterMatch = text.match(/semester\s*(pertama|kedua|i{1,2}|[12])\b/i) ||
+      text.match(/\bsmt\s*([12]|i{1,2})\b/i);
+    let semesterRankValue = 0;
+    if (semesterMatch) {
+      const token = String(semesterMatch[1]).toLowerCase();
+      semesterRankValue = token === "1" || token === "i" || token === "pertama" ? 1 : 2;
+    } else if ($("adminSourceSemester")) {
+      semesterRankValue = getSemesterRank($("adminSourceSemester").value || $("adminSourceSemester").selectedOptions[0]?.textContent || "");
+    }
+
+    const regions = [
+      { label: "Kabupaten Kepulauan Anambas", filter: "Anambas", aliases: ["kepulauan anambas", "kabupaten anambas", "anambas"] },
+      { label: "Kota Tanjungpinang", filter: "Tanjungpinang", aliases: ["kota tanjungpinang", "tanjung pinang", "tanjungpinang"] },
+      { label: "Kabupaten Bintan", filter: "Bintan", aliases: ["kabupaten bintan", "bintan"] },
+      { label: "Kabupaten Karimun", filter: "Karimun", aliases: ["kabupaten karimun", "karimun"] },
+      { label: "Kabupaten Natuna", filter: "Natuna", aliases: ["kabupaten natuna", "natuna"] },
+      { label: "Kabupaten Lingga", filter: "Lingga", aliases: ["kabupaten lingga", "lingga"] },
+      { label: "Kota Batam", filter: "Batam", aliases: ["kota batam", "batam"] }
+    ];
+    let region = null;
+    for (let i = 0; i < regions.length && !region; i++) {
+      if (regions[i].aliases.some(function (alias) { return norm.indexOf(normalizeHeader(alias)) !== -1; })) region = regions[i];
+    }
+
+    let level = "Kabupaten/Kota";
+    if (/per\s*kecamatan|tingkat\s*kecamatan|\bkecamatan\b|\bkec\b/i.test(text)) level = "Kecamatan";
+    else if (/per\s*(desa|kelurahan)|tingkat\s*(desa|kelurahan)|\bdesa\b|\bkelurahan\b/i.test(text)) level = "Desa/Kelurahan";
+    else if (/per\s*(kabupaten|kota|kab\s*\/?\s*kota)|tingkat\s*(kabupaten|kota)|\bkabupaten\b|\bkab\s*\/?\s*kota\b/i.test(text)) level = "Kabupaten/Kota";
+
+    let ageRange = "";
+    const ageMatch = text.match(/(?:usia|umur|rentang\s*usia)\s*(?:anak\s*)?(0\s*[-–]\s*(?:1|4|5|17))\s*tahun?/i) ||
+      text.match(/\b(0\s*[-–]\s*(?:1|4|5|17))\s*tahun\b/i);
+    if (ageMatch) ageRange = ageMatch[1].replace(/\s/g, "").replace("–", "-") + " Tahun";
+
+    let measureHint = "";
+    if (/laki[\s-]*laki/i.test(text)) measureHint = "laki";
+    else if (/\bperempuan\b/i.test(text)) measureHint = "perempuan";
+    else if (/jumlah\s*(kk|kartu\s*keluarga)|kepala\s*keluarga/i.test(text)) measureHint = "kk";
+
+    let aggregation = "sum";
+    if (/persentase|persen|proporsi/i.test(text)) aggregation = "share";
+    else if (/rata[\s-]*rata|rerata/i.test(text)) aggregation = "average";
+
+    return {
+      text: text, category: category, year: year, semesterRank: semesterRankValue,
+      region: region, level: level, ageRange: ageRange, measureHint: measureHint, aggregation: aggregation
+    };
+  }
+
+  function getSemesterRank(value) {
+    const n = normalizeHeader(value);
+    if (n.indexOf("semesterii") !== -1 || n === "ii" || n === "2" || n.indexOf("semester2") !== -1 || n.indexOf("kedua") !== -1) return 2;
+    if (n.indexOf("semesteri") !== -1 || n === "i" || n === "1" || n.indexOf("semester1") !== -1 || n.indexOf("pertama") !== -1) return 1;
+    return 0;
+  }
+
+  function selectMatchingOption(select, matcher) {
+    if (!select) return false;
+    const options = Array.from(select.options || []);
+    const match = options.find(function (option) { return option.value && matcher(option); });
+    if (!match) return false;
+    select.value = match.value;
+    return true;
+  }
+
+  function findReportCategoryOption(category) {
+    const labels = {
+      penduduk: ["agregat penduduk", "penduduk"],
+      ktp: ["ktp-el", "ktp"],
+      kk: ["kartu keluarga", "kk"],
+      kelahiran: ["akta kelahiran", "kelahiran"],
+      kia: ["kartu identitas anak", "kia"],
+      pendidikan: ["pendidikan terakhir", "pendidikan"],
+      usiasekolah: ["usia sekolah"],
+      perkawinan: ["status perkawinan", "perkawinan"],
+      umur: ["struktur umur", "umur"]
+    };
+    const select = $("adminSourceCategory");
+    if (!select) return false;
+    return selectMatchingOption(select, function (option) {
+      const value = normalizeHeader(option.value);
+      const label = normalizeHeader(option.textContent);
+      if (value === normalizeHeader(category)) return true;
+      return (labels[category] || []).some(function (name) {
+        const needle = normalizeHeader(name);
+        return value === needle || label.indexOf(needle) !== -1;
+      });
+    });
+  }
+
+  function findReportYearOption(year) {
+    return selectMatchingOption($("adminSourceYear"), function (option) {
+      return String(option.value).trim() === String(year) || String(option.textContent).indexOf(String(year)) !== -1;
+    });
+  }
+
+  function findReportSemesterOption(rank) {
+    if (!rank) return !!($("adminSourceSemester") && $("adminSourceSemester").value);
+    return selectMatchingOption($("adminSourceSemester"), function (option) {
+      return getSemesterRank(option.value) === rank || getSemesterRank(option.textContent) === rank;
+    });
+  }
+
+  function findNumericReportHeader(hint, category) {
+    const numericHeaders = state.headers.filter(function (header) {
+      return state.rows.some(function (row) { return parseNumber(row[header]) !== null; });
+    });
+    if (hint) {
+      const match = numericHeaders.find(function (header) {
+        const normalized = normalizeHeader(header);
+        return hint === "laki" ? normalized === "laki" || normalized === "lakilaki" :
+          hint === "perempuan" ? normalized === "perempuan" :
+          hint === "kk" ? normalized === "kk" || normalized === "jmlkk" || normalized === "jumlahkk" : false;
+      });
+      if (match) return match;
+    }
+    const preferred = preferredAdminMeasure(category, numericHeaders);
+    if (preferred) return preferred;
+    if (category === "penduduk") {
+      const total = numericHeaders.find(function (header) { return normalizeHeader(header) === "jumlahpenduduk"; });
+      if (total) return total;
+    }
+    return numericHeaders.find(function (header) {
+      return !["tahun", "semester", "kode", "kodewilayah", "id"].includes(normalizeHeader(header));
+    }) || "";
+  }
+
+  function setNaturalQueryStatus(message, isError) {
+    const node = $("naturalQueryStatus");
+    if (!node) return;
+    node.textContent = message || "";
+    node.classList.toggle("error", !!isError);
+    node.classList.toggle("success", !isError && !!message);
+  }
+
+  async function runNaturalReportQuery() {
+    const button = $("runNaturalQueryBtn");
+    const raw = $("naturalReportQuery") ? $("naturalReportQuery").value : "";
+    if (button) { button.disabled = true; button.textContent = "Mencari data..."; }
+    setNaturalQueryStatus("Memahami permintaan dan memeriksa data pada Spreadsheet Admin...", false);
+    if ($("fileError")) $("fileError").textContent = "";
+    if ($("previewPanel")) $("previewPanel").hidden = true;
+
+    try {
+      if (!state.adminSource || !state.adminSource.apiUrl || !state.adminSource.sessionKey) {
+        throw new Error("Sumber Admin belum terhubung. Buka Report Studio melalui Menu Admin setelah login, lalu coba kembali.");
+      }
+
+      const request = parseNaturalReportRequest(raw);
+      if (!request.year) throw new Error("Tahun belum disebutkan dan belum ada tahun terpilih. Contoh: tahun 2026.");
+      if (!request.semesterRank) throw new Error("Semester belum disebutkan dan belum ada semester terpilih. Contoh: semester 1.");
+
+      if (!findReportCategoryOption(request.category)) throw new Error("Kategori " + request.category + " tidak tersedia pada sumber Admin.");
+      if (!findReportYearOption(request.year)) {
+        const available = Array.from($("adminSourceYear").options).map(function (option) { return option.textContent.trim(); }).filter(Boolean).join(", ");
+        throw new Error("Tahun " + request.year + " tidak tersedia. Tahun pada sumber Admin: " + (available || "belum ada"));
+      }
+      if (!findReportSemesterOption(request.semesterRank)) {
+        const availableSemesters = Array.from($("adminSourceSemester").options).map(function (option) { return option.textContent.trim(); }).filter(Boolean).join(", ");
+        throw new Error("Semester yang diminta tidak tersedia. Pilihan pada sumber Admin: " + (availableSemesters || "belum ada"));
+      }
+
+      if ($("adminSourceAgeRange")) {
+        if (request.category === "kelahiran" && request.ageRange) {
+          const ageOk = selectMatchingOption($("adminSourceAgeRange"), function (option) {
+            return normalizeHeader(option.value) === normalizeHeader(request.ageRange) ||
+              normalizeHeader(option.textContent) === normalizeHeader(request.ageRange);
+          });
+          if (!ageOk) throw new Error("Rentang usia " + request.ageRange + " belum tersedia pada filter sumber Admin.");
+        } else if (request.category === "kelahiran") {
+          $("adminSourceAgeRange").value = "Semua Usia";
+        }
+      }
+      updateAdminSourceAgeVisibility();
+
+      const filters = getAdminSourceFiltersFromUI();
+      const payload = await requestAdminSourceData(filters);
+      if (!payload || !Array.isArray(state.rows) || !state.rows.length) {
+        throw new Error("Tidak ada data yang dapat dibaca dari sumber Admin untuk kriteria tersebut.");
+      }
+
+      if ($("levelFilter")) $("levelFilter").value = request.level;
+      if ($("aggregation")) $("aggregation").value = request.aggregation;
+      if ($("reportMode")) $("reportMode").value = "aggregate";
+      if ($("sortOrder")) $("sortOrder").value = "label-asc";
+
+      const regionHeader = state.headers.indexOf("Kabupaten/Kota (Sumber)") !== -1 ? "Kabupaten/Kota (Sumber)" : "";
+      const regionFilter = $("filterColumn");
+      if (request.region && regionHeader && regionFilter) {
+        regionFilter.value = regionHeader;
+        $("filterOperator").value = "contains";
+        $("filterValue").value = request.region.filter;
+      } else {
+        if (regionFilter) regionFilter.value = "";
+        if ($("filterValue")) $("filterValue").value = "";
+      }
+
+      const preferredGroup = request.region
+        ? "Wilayah"
+        : request.level === "Kabupaten/Kota"
+          ? (state.headers.indexOf("Kabupaten/Kota (Sumber)") !== -1 ? "Kabupaten/Kota (Sumber)" : "Wilayah")
+          : (state.headers.indexOf("Wilayah Lengkap") !== -1 ? "Wilayah Lengkap" : "Wilayah");
+      if ($("groupBy")) $("groupBy").value = preferredGroup;
+
+      const measure = findNumericReportHeader(request.measureHint, request.category);
+      if (!measure) throw new Error("Tidak ditemukan kolom angka yang sesuai untuk kategori ini.");
+      $("measureBy").value = measure;
+
+      const categoryLabel = $("adminSourceCategory").selectedOptions[0]?.textContent.trim() || request.category;
+      const regionLabel = request.region ? request.region.label.toUpperCase() : "PROVINSI KEPULAUAN RIAU";
+      const levelLabel = request.level === "Kecamatan" ? "MENURUT KECAMATAN" :
+        request.level === "Desa/Kelurahan" ? "MENURUT DESA/KELURAHAN" : "MENURUT KABUPATEN/KOTA";
+      const semesterLabel = $("adminSourceSemester").selectedOptions[0]?.textContent.trim() || ("Semester " + request.semesterRank);
+      $("reportTitle").value = (categoryLabel + " " + regionLabel + " " + levelLabel).toUpperCase();
+      $("period").value = semesterLabel + " Tahun " + request.year;
+      $("sourceNote").value = "Sumber: Database Portal Kependudukan Kepri (Spreadsheet Admin)";
+      $("reportMode").value = "aggregate";
+      $("previewPanel").hidden = true;
+
+      makeReport();
+      if ($("previewPanel").hidden || !state.reportRows.length) {
+        throw new Error("Data tidak ditemukan untuk wilayah atau tingkat administrasi yang diminta. Periksa ejaan wilayah dan ketersediaan datanya.");
+      }
+
+      const interpretation = categoryLabel + " · " +
+        (request.region ? request.region.label : "Seluruh Provinsi") + " · " +
+        request.year + " · " + semesterLabel + " · " + request.level +
+        (request.ageRange ? " · Usia " + request.ageRange : "");
+      $("previewMeta").textContent += " · Permintaan: " + interpretation;
+      setNaturalQueryStatus("Pratinjau siap. " + interpretation + ". Periksa tabel sebelum ekspor PDF atau Excel.", false);
+      $("previewPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    } catch (error) {
+      setNaturalQueryStatus(error.message || "Permintaan tidak dapat diproses.", true);
+      if ($("fileError")) $("fileError").textContent = error.message || "Permintaan tidak dapat diproses.";
+      return false;
+    } finally {
+      if (button) { button.disabled = false; button.textContent = "Cari & buat pratinjau"; }
+    }
+  }
+
+  function bindNaturalQueryEditor() {
+    const panel = $("naturalQueryPanel");
+    if (!panel || panel.dataset.bound === "1") return;
+    panel.dataset.bound = "1";
+    const button = $("runNaturalQueryBtn");
+    if (button) button.addEventListener("click", runNaturalReportQuery);
+    const input = $("naturalReportQuery");
+    if (input) {
+      input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          runNaturalReportQuery();
+        }
+      });
+    }
+    panel.addEventListener("click", function (event) {
+      const example = event.target.closest("[data-natural-example]");
+      if (!example) return;
+      if (input) input.value = example.getAttribute("data-natural-example") || "";
+      if (input) input.focus();
+    });
+  }
+
   function injectControls() {
     if (!$("fileInput") || !$("previewBtn") || $("reportAdvancedControls")) return;
     const reportTitleInput = $("reportTitle");
     const formGrid = reportTitleInput ? reportTitleInput.closest(".form-grid") : null;
     if (!formGrid) return;
+    const queryPanel = document.createElement("section");
+    queryPanel.id = "naturalQueryPanel";
+    queryPanel.className = "panel natural-query-panel";
+    queryPanel.innerHTML =
+      '<div class="natural-query-heading"><div><span class="natural-query-kicker">PENCARIAN LAPORAN</span><h2>Tulis kebutuhan data dengan kalimat biasa</h2><p>Contoh: kategori, kabupaten/kota, tahun, semester, dan tingkat wilayah. Sistem akan mengambil data dari Spreadsheet Admin lalu membuat pratinjau.</p></div><span class="natural-query-icon">⌕</span></div>' +
+      '<label class="natural-query-input-label" for="naturalReportQuery">Apa data yang kamu butuhkan?</label>' +
+      '<textarea id="naturalReportQuery" rows="2" placeholder="Contoh: agregat penduduk Bintan tahun 2026 semester 1 per kecamatan"></textarea>' +
+      '<div class="natural-query-examples"><span>Contoh:</span><button type="button" class="query-example" data-natural-example="Agregat penduduk Bintan tahun 2026 semester 1 per kecamatan">Penduduk Bintan per kecamatan</button><button type="button" class="query-example" data-natural-example="Akta kelahiran Batam tahun 2026 semester 1 usia 0-4 tahun per kecamatan">Akta kelahiran Batam usia 0–4</button></div>' +
+      '<div class="natural-query-actions"><button type="button" class="btn btn-primary" id="runNaturalQueryBtn">Cari & buat pratinjau</button><span id="naturalQueryStatus" role="status">Sumber data akan dibaca langsung dari Spreadsheet Admin. Tidak ada file yang diimpor ulang.</span></div>';
+    const adminSourcePanel = $("adminSourcePanel");
+    if (adminSourcePanel && adminSourcePanel.parentNode) adminSourcePanel.parentNode.insertBefore(queryPanel, adminSourcePanel);
+    else formGrid.parentNode.insertBefore(queryPanel, formGrid);
+
     const controls = document.createElement("div");
     controls.id = "reportAdvancedControls";
     controls.className = "report-advanced-controls";
@@ -1545,6 +1848,7 @@
 
   function bind() {
     injectControls();
+    bindNaturalQueryEditor();
     $("fileInput").addEventListener("change", loadSelectedFile);
     if ($("loadAdminSourceBtn")) $("loadAdminSourceBtn").addEventListener("click", loadAdminSourceFromUI);
     if ($("adminSourceCategory")) $("adminSourceCategory").addEventListener("change", updateAdminSourceAgeVisibility);
