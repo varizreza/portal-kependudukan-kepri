@@ -325,7 +325,10 @@
       return /wilayah|kabupaten|kota|daerah/i.test(header);
     }) || state.headers.find(function (header) { return !meta(header); }) || state.headers[0];
     if (preferredGroup) $("groupBy").value = preferredGroup;
-    if (numericHeaders.length) $("measureBy").value = numericHeaders[0];
+    if (numericHeaders.length) {
+      const preferredMeasure = numericHeaders.find(function (header) { return ["jml","jumlah","total"].includes(normalizeHeader(header)); });
+      $("measureBy").value = preferredMeasure || numericHeaders[0];
+    }
     $("columnChecks").innerHTML = state.headers.map(function (header,index) {
       return '<label><input type="checkbox" value="' + esc(header) + '" ' + (index < Math.min(6,state.headers.length) ? "checked" : "") + '> ' + esc(header) + '</label>';
     }).join("");
