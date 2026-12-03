@@ -22,9 +22,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Check JavaScript syntax
         run: |
-          for file in app.js data-schema.js modules.js report-studio.js; do
+          for file in app.js data-schema.js modules.js report-studio.js bridge-client.js; do
             node --check "$file"
           done
+          node --check < apps-script/Code.gs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static files
