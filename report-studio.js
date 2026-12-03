@@ -1233,6 +1233,8 @@
           if (!ageOk) throw new Error("Rentang usia " + request.ageRange + " belum tersedia pada filter sumber Admin.");
         } else if (request.category === "kelahiran") {
           $("adminSourceAgeRange").value = "Semua Usia";
+        } else {
+          $("adminSourceAgeRange").value = "";
         }
       }
       updateAdminSourceAgeVisibility();
@@ -1250,7 +1252,10 @@
 
       const regionHeader = state.headers.indexOf("Kabupaten/Kota (Sumber)") !== -1 ? "Kabupaten/Kota (Sumber)" : "";
       const regionFilter = $("filterColumn");
-      if (request.region && regionHeader && regionFilter) {
+      if (request.region) {
+        if (!regionHeader || !regionFilter) {
+          throw new Error("Kolom identitas Kabupaten/Kota tidak tersedia pada data sumber. Filter wilayah tidak dapat diterapkan dengan aman.");
+        }
         regionFilter.value = regionHeader;
         $("filterOperator").value = "contains";
         $("filterValue").value = request.region.filter;
@@ -1280,6 +1285,10 @@
       $("sourceNote").value = "Sumber: Database Portal Kependudukan Kepri (Spreadsheet Admin)";
       $("reportMode").value = "aggregate";
       $("previewPanel").hidden = true;
+      const matchingRows = filterRows(state.rows);
+      if (!matchingRows.length) {
+        throw new Error("Data untuk wilayah dan tingkat administrasi yang diminta tidak ditemukan pada periode tersebut. Periksa kembali kategori, wilayah, dan tingkat wilayah.");
+      }
 
       makeReport();
       if ($("previewPanel").hidden || !state.reportRows.length) {
