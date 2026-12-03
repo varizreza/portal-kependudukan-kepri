@@ -99,7 +99,7 @@
     $("adminRefresh").addEventListener("click", loadData);
     $("adminLogout").addEventListener("click", logout);
     $("adminExport").addEventListener("click", exportExcel);
-    $("adminImportButton").addEventListener("click", importFile);
+    $("adminImportButton").addEventListener("click", function () { importFile($("adminImportFile").files[0]); });
     $("adminTableBody").addEventListener("click", tableAction);
     const categories = window.PORTAL_DATA_MODULES || {};
     $("adminCategory").innerHTML = Object.keys(categories).map(function (key) {
@@ -185,6 +185,7 @@
       const result = await window.PortalBridge.save(state.category, record);
       notify(record.id ? "Perubahan berhasil disimpan." : "Data baru berhasil ditambahkan (ID " + result.id + ").", "success");
       resetForm();
+      setBusy(false);
       await loadData();
     } catch (error) {
       notify(error.message || "Data gagal disimpan.", "error");
@@ -242,7 +243,7 @@
     }).join("") : '<tr><td colspan="' + (columns.length + 1) + '" class="empty-cell">Tidak ada data untuk filter ini.</td></tr>';
     $("adminTableMeta").textContent = numberFormat.format(rows.length) + " dari " + numberFormat.format(dataRows().length) + " baris";
   }
-  function tableAction(event) {
+  async function tableAction(event) {
     const button = event.target.closest("button[data-action]");
     if (!button || !state.loggedIn || state.busy) return;
     const id = button.dataset.id;
@@ -254,13 +255,15 @@
     } else if (button.dataset.action === "delete") {
       if (!window.confirm("Hapus data ID " + id + " pada " + schema().title + "?")) return;
       setBusy(true);
-      window.PortalBridge.remove(state.category,id).then(function (result) {
+      try {
+        const result = await window.PortalBridge.remove(state.category,id);
         if (!result.success) throw new Error(result.message || "Data gagal dihapus.");
         notify("Data berhasil dihapus.", "success");
-        return loadData();
-      }).catch(function (error) {
+        setBusy(false);
+        await loadData();
+      } catch (error) {
         notify(error.message || "Gagal menghapus data.", "error");
-      }).finally(function () { setBusy(false); });
+      } finally { setBusy(false); }
     }
   }
   function exportExcel() {
@@ -331,6 +334,7 @@
       }
       notify(numberFormat.format(done) + " baris berhasil diimpor. Impor bersifat tambah data.", "success");
       $("adminImportFile").value = "";
+      setBusy(false);
       await loadData();
     }).catch(function (error) {
       notify(error.message || "Impor gagal. Periksa apakah sebagian batch sudah tersimpan sebelum mengulangi impor.", "error");
@@ -341,11 +345,6 @@
   }
   function init() {
     addInterface();
-    $("page-admin").addEventListener("click",function(event){
-      if (event.target.closest("#adminLogout")) return;
-    });
-    const nav = document.querySelector('[data-page="admin"]');
-    if (nav) nav.addEventListener("click",openAdminPage);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",init);
   else init();
