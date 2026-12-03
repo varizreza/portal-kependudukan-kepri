@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153f52">
+  <meta name="description" content="Portal Kependudukan Provinsi Kepulauan Riau">
+  <title>Portal Kependudukan Kepri</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard">
+        <span class="brand-symbol">PK</span>
+        <span><b>PORTAL KEPENDUDUKAN</b><small>PROVINSI KEPULAUAN RIAU</small></span>
+      </a>
+      <p class="nav-label">MENU UTAMA</p>
+      <nav>
+        <button class="nav-link active" data-page="dashboard"><span>▦</span>Dashboard</button>
+        <button class="nav-link" data-page="reports"><span>▤</span>Pengolahan Data</button>
+      </nav>
+      <p class="nav-label nav-label-lower">SISTEM</p>
+      <nav><button class="nav-link" data-page="settings"><span>⚙</span>Pengaturan</button></nav>
+      <div class="sidebar-bottom"><span class="online-dot"></span> Mode pengembangan<small>Portal Kependudukan Kepri<br>Versi frontend 0.1.0</small></div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button>
+        <div class="crumb">Portal <span>/</span> <b id="crumbTitle">Dashboard</b></div>
+        <div class="top-actions"><span class="dev-status"><i></i>Pengembangan</span><button id="installBtn" class="btn btn-outline" hidden>＋ Instal aplikasi</button></div>
+      </header>
+
+      <main class="content">
+        <section class="page active" id="page-dashboard">
+          <div class="page-heading">
+            <div><div class="eyebrow">PUSAT INFORMASI DATA</div><h1>Dashboard Kependudukan</h1><p>Ringkasan data agregat Provinsi Kepulauan Riau.</p></div>
+            <span class="pill pill-warning">Database belum terhubung</span>
+          </div>
+          <div class="notice notice-info"><b>i</b><div><strong>Portal versi awal telah tersedia.</strong><p>Angka statistik belum ditampilkan karena koneksi ke Spreadsheet produksi belum dipasang. Ini mencegah data contoh terbaca sebagai data resmi.</p></div></div>
+          <div class="section-heading"><div><h2>Modul data</h2><p>Kategori yang disiapkan untuk integrasi berikutnya.</p></div></div>
+          <div class="module-grid">
+            <article class="module-card"><span>♙</span><div><b>Data Penduduk</b><small>Jumlah penduduk dan kepala keluarga</small></div></article>
+            <article class="module-card"><span>▣</span><div><b>Data KTP-el</b><small>Wajib KTP dan kepemilikan KTP-el</small></div></article>
+            <article class="module-card"><span>▤</span><div><b>Data Kartu Keluarga</b><small>Rekapitulasi jumlah keluarga</small></div></article>
+            <article class="module-card"><span>♡</span><div><b>Data Kelahiran</b><small>Statistik kelahiran</small></div></article>
+            <article class="module-card"><span>▧</span><div><b>Data KIA</b><small>Kepemilikan Kartu Identitas Anak</small></div></article>
+            <article class="module-card"><span>▥</span><div><b>Data Pendidikan</b><small>Jenjang pendidikan penduduk</small></div></article>
+            <article class="module-card"><span>⌂</span><div><b>Usia Sekolah</b><small>Statistik usia sekolah</small></div></article>
+            <article class="module-card"><span>⇄</span><div><b>Data Perkawinan</b><small>Status perkawinan penduduk</small></div></article>
+          </div>
+          <div class="callout"><div class="callout-mark">▤</div><div><b>Siapkan laporan dari data mentah</b><p>Unggah Excel atau CSV, pilih kolom, buat rekapitulasi, tinjau tabel, lalu simpan sebagai PDF.</p></div><button class="btn btn-primary" data-open="reports">Buka Pengolahan Data →</button></div>
+        </section>
+
+        <section class="page" id="page-reports">
+          <div class="page-heading"><div><div class="eyebrow">DATA WORKSPACE</div><h1>Pengolahan Data & Laporan</h1><p>Ubah file mentah menjadi tabel dan laporan siap disajikan.</p></div><span class="pill pill-success">Diproses lokal di perangkat</span></div>
+          <div class="notice notice-success"><b>✓</b><div><strong>Privasi file</strong><p>File yang dipilih diproses di browser. File tidak dikirim ke GitHub atau server. Gunakan data yang telah disamarkan untuk pengujian.</p></div></div>
+          <div class="work-grid">
+            <div class="work-main">
+              <section class="panel">
+                <div class="panel-title"><span class="step">01</span><div><h2>Masukkan data mentah</h2><p>Format: Excel (.xlsx, .xls) dan CSV.</p></div></div>
+                <label class="drop-zone" id="dropZone" for="fileInput">
+                  <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,text/csv">
+                  <span class="upload-icon">↑</span><b>Tarik file ke sini atau pilih dari perangkat</b><small>Maksimal 20 MB · File tidak diunggah ke server</small><span class="btn btn-outline">Pilih file</span>
+                </label>
+                <div id="fileInfo" class="file-info" hidden></div>
+                <div class="inline-fields" id="sheetArea" hidden><label for="sheetSelect">Sheet</label><select id="sheetSelect"></select></div>
+                <div class="inline-fields" id="headerArea" hidden><label for="headerRow">Baris header</label><input id="headerRow" type="number" min="1" value="1"><button id="applyHeader" class="btn btn-outline">Terapkan</button></div>
+                <p class="error" id="fileError" role="alert"></p>
+              </section>
+              <section class="panel">
+                <div class="panel-title"><span class="step">02</span><div><h2>Atur bentuk laporan</h2><p>Tentukan kolom dan cara data disajikan.</p></div></div>
+                <div class="form-grid">
+                  <label>Judul laporan<input id="reportTitle" value="DATA AGREGAT KEPENDUDUKAN"></label>
+                  <label>Periode<input id="period" placeholder="Contoh: Semester I Tahun 2026"></label>
+                  <label>Kelompokkan berdasarkan<select id="groupBy" disabled><option>Unggah data dahulu</option></select></label>
+                  <label>Jumlahkan kolom angka<select id="measureBy" disabled><option>Unggah data dahulu</option></select></label>
+                  <label>Model penyajian<select id="reportMode"><option value="aggregate">Tabel rekapitulasi</option><option value="raw">Tabel data terpilih</option></select></label>
+                  <label>Orientasi halaman<select id="orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+                </div>
+                <div class="column-select"><b>Pilih kolom yang ditampilkan</b><div id="columnChecks" class="check-list"><small>Unggah file untuk memilih kolom.</small></div></div>
+                <div class="options"><label><input id="includeSummary" type="checkbox" checked> Sertakan ringkasan</label><label><input id="includeChart" type="checkbox" checked> Sertakan grafik sederhana</label></div>
+                <div class="form-actions"><button class="btn btn-primary" id="previewBtn" disabled>Buat pratinjau →</button><button class="btn btn-ghost" id="resetBtn">Reset</button></div>
+              </section>
+            </div>
+            <aside class="work-aside">
+              <section class="panel"><h3>Alur pengolahan</h3><ol class="steps"><li><b>Unggah file</b><small>Pilih Excel atau CSV.</small></li><li><b>Petakan kolom</b><small>Tentukan wilayah dan variabel angka.</small></li><li><b>Pratinjau</b><small>Periksa hasil pengolahan.</small></li><li><b>Ekspor PDF</b><small>Pilih Save as PDF pada dialog cetak.</small></li></ol></section>
+              <section class="privacy-card"><b>◈ Data tetap di perangkat</b><p>Jangan gunakan NIK, nama lengkap, alamat rinci, nomor KK atau data pribadi saat menguji modul pada portal publik.</p></section>
+            </aside>
+          </div>
+          <section class="panel preview-panel" id="previewPanel" hidden><div class="preview-heading"><div class="panel-title"><span class="step">03</span><div><h2>Pratinjau laporan</h2><p id="previewMeta">Hasil pengolahan data</p></div></div><button class="btn btn-primary" id="printBtn">Cetak / Simpan PDF ↓</button></div><div id="reportOutput"></div></section>
+        </section>
+
+        <section class="page" id="page-settings">
+          <div class="page-heading"><div><div class="eyebrow">KONFIGURASI</div><h1>Pengaturan aplikasi</h1><p>Informasi versi dan kesiapan integrasi.</p></div></div>
+          <div class="settings-grid">
+            <section class="panel"><span class="setting-icon">▣</span><h2>Identitas aplikasi</h2><p>Portal Kependudukan Provinsi Kepulauan Riau</p><div class="setting-row"><span>Versi frontend</span><b>0.1.0</b></div><div class="setting-row"><span>Status service worker</span><b id="swStatus">Memeriksa…</b></div></section>
+            <section class="panel"><span class="setting-icon">⇄</span><h2>Koneksi backend</h2><p>Integrasi Apps Script belum diaktifkan.</p><div class="setting-row"><span>Spreadsheet</span><b>Belum terhubung</b></div><div class="setting-row"><span>Mode data</span><b>Lokal / pratinjau</b></div></section>
+            <section class="panel"><span class="setting-icon">⬡</span><h2>Privasi & keamanan</h2><p>Jangan menyimpan kredensial atau data pribadi di source code frontend.</p><div class="setting-row"><span>File Report Generator</span><b>Lokal di browser</b></div><div class="setting-row"><span>Database produksi</span><b>Belum diakses</b></div></section>
+          </div>
+        </section>
+      </main>
+      <footer>© <span id="yearNow"></span> Portal Kependudukan Provinsi Kepulauan Riau <span>Data resmi mengikuti sumber dan periode yang ditetapkan.</span></footer>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script>
+    window.addEventListener("load", function () {
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(function (e) { console.warn("Service worker:", e); });
+    });
+  </script>
+</body>
+</html>
