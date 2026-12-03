@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Portal Kependudukan Kepri",
+  "short_name": "Portal Kepri",
+  "description": "Portal data agregat Kependudukan Provinsi Kepulauan Riau",
+  "lang": "id-ID",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7f8",
+  "theme_color": "#153f52",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
