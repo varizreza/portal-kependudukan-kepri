@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const state = { rows: [], headers: [], file: null, workbook: null, reportRows: [], reportHeaders: [], logo: "" };
+  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "" };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
   let xlsxLoaderPromise = null;
@@ -104,48 +104,191 @@
       return seen[label] > 1 ? label + " (" + seen[label] + ")" : label;
     });
   }
-  function setMatrix(matrix) {
-    const headerIndex = Math.max(0, (Number($("headerRow").value) || 1) - 1);
-    if (!matrix || !matrix.length || !matrix[headerIndex]) throw new Error("Baris header tidak ditemukan atau file kosong.");
-    state.headers = makeUniqueHeaders(matrix[headerIndex]);
-    state.rows = matrix.slice(headerIndex + 1).filter(function (line) {
-      return line.some(function (v) { return String(v == null ? "" : v).trim() !== ""; });
-    }).map(function (line) {
-      const result = {};
-      state.headers.forEach(function (key, i) { result[key] = line[i] == null ? "" : line[i]; });
-      return result;
-    });
-    if (!state.rows.length) throw new Error("Tidak ada baris data setelah header.");
-    updateColumnMappings();
+  function normalizeHeader(value) {
+    return String(value == null ? "" : value).toLowerCase().replace(/[^a-z0-9]/g, "");
   }
+
+  function getAdministrativeLevel(code) {
+    const value = String(code == null ? "" : code).trim();
+    if (!/^\d{2}\.\d{2}(?:\.\d{2})?(?:\.\d{4})?$/.test(value)) return "Lainnya";
+    const parts = value.split(".");
+    if (parts.length === 2) return "Kabupaten/Kota";
+    if (parts.length === 3) return "Kecamatan";
+    if (parts.length === 4) return "Desa/Kelurahan";
+    return "Lainnya";
+  }
+
+  function getRegionFromFileName(fileName) {
+    const base = String(fileName || "").replace(/\.[^.]+$/, "");
+    const match = base.match(/_(\d{4})_([A-Za-z][A-Za-z0-9-]*)$/i);
+    if (!match) return { code: "", name: "" };
+    return {
+      code: match[1].slice(0, 2) + "." + match[1].slice(2),
+      name: match[2].replace(/-/g, " ").toUpperCase()
+    };
+  }
+
+  function matrixToImportedFile(matrix, file) {
+    const headerIndex = Math.max(0, (Number($("headerRow").value) || 1) - 1);
+    if (!matrix || !matrix.length || !matrix[headerIndex]) {
+      throw new Error(file.name + ": baris header tidak ditemukan atau file kosong.");
+    }
+
+    const headers = makeUniqueHeaders(matrix[headerIndex]);
+    const rawRows = matrix.slice(headerIndex + 1).filter(function (line) {
+      return line.some(function (value) { return String(value == null ? "" : value).trim() !== ""; });
+    });
+    if (!rawRows.length) throw new Error(file.name + ": tidak ada baris data setelah header.");
+
+    const codeIndex = headers.findIndex(function (header) {
+      return ["kode", "kodewilayah", "kodeadm", "kodeadministrasi"].includes(normalizeHeader(header));
+    });
+    const nameIndex = headers.findIndex(function (header) {
+      return ["wilayah", "namawilayah", "namadaerah"].includes(normalizeHeader(header));
+    });
+
+    const rootRow = codeIndex >= 0
+      ? rawRows.find(function (line) { return getAdministrativeLevel(line[codeIndex]) === "Kabupaten/Kota"; })
+      : null;
+    const filenameRegion = getRegionFromFileName(file.name);
+    const regionCode = rootRow && rootRow[codeIndex] != null
+      ? String(rootRow[codeIndex]).trim()
+      : filenameRegion.code;
+    const regionName = rootRow && nameIndex >= 0 && rootRow[nameIndex]
+      ? String(rootRow[nameIndex]).trim()
+      : filenameRegion.name;
+
+    const importedRows = rawRows.map(function (line) {
+      const item = {};
+      headers.forEach(function (header, index) {
+        item[header] = line[index] == null ? "" : line[index];
+      });
+      const level = codeIndex >= 0 ? getAdministrativeLevel(line[codeIndex]) : "Lainnya";
+      const areaName = nameIndex >= 0 ? String(line[nameIndex] == null ? "" : line[nameIndex]).trim() : "";
+      item["Kabupaten/Kota (Sumber)"] = regionName || "";
+      item["Kode Kab/Kota (Sumber)"] = regionCode || "";
+      item["Tingkat Wilayah"] = level;
+      item["File Sumber"] = file.name;
+      item["Wilayah Lengkap"] = areaName && regionName && areaName.toLocaleUpperCase("id") !== regionName.toLocaleUpperCase("id")
+        ? areaName + " — " + regionName
+        : (areaName || regionName || "");
+      return item;
+    });
+
+    return {
+      file: file,
+      headers: headers,
+      rows: importedRows,
+      regionName: regionName,
+      regionCode: regionCode
+    };
+  }
+
   async function loadSelectedFile() {
-    const file = $("fileInput").files && $("fileInput").files[0];
-    if (!file) return;
-    state.rows = []; state.headers = []; state.reportRows = []; state.reportHeaders = [];
-    if (file.size > 20 * 1024 * 1024) { $("fileError").textContent = "Ukuran file melebihi 20 MB."; return; }
-    state.file = file;
-    const extension = file.name.split(".").pop().toLowerCase();
+    const fileList = $("fileInput").files;
+    const files = fileList ? Array.from(fileList) : [];
+    if (!files.length) return;
+
+    state.rows = [];
+    state.headers = [];
+    state.reportRows = [];
+    state.reportHeaders = [];
+    $("fileError").textContent = "";
+
+    if (files.length > 20) {
+      $("fileError").textContent = "Maksimal 20 file dapat diproses sekaligus.";
+      return;
+    }
+    const totalBytes = files.reduce(function (sum, file) { return sum + file.size; }, 0);
+    if (files.some(function (file) { return file.size > 20 * 1024 * 1024; })) {
+      $("fileError").textContent = "Ukuran setiap file maksimal 20 MB.";
+      return;
+    }
+    if (totalBytes > 100 * 1024 * 1024) {
+      $("fileError").textContent = "Total ukuran file maksimal 100 MB untuk satu proses.";
+      return;
+    }
+
+    const imported = [];
     try {
-      if (extension === "csv") {
-        state.workbook = null;
-        setMatrix(parseDelimited(await file.text()));
-      } else if (extension === "xlsx" || extension === "xls") {
-        const XLSXLib = await ensureXlsxLoaded();
-        state.workbook = XLSXLib.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-        readSelectedSheet();
-      } else throw new Error("Format file tidak didukung. Gunakan CSV, XLS, atau XLSX.");
+      let XLSXLib = window.XLSX || null;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const extension = file.name.split(".").pop().toLowerCase();
+        let matrix;
+
+        if (extension === "csv") {
+          matrix = parseDelimited(await file.text());
+        } else if (extension === "xlsx" || extension === "xls") {
+          if (!XLSXLib) XLSXLib = await ensureXlsxLoaded();
+          const workbook = XLSXLib.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+          const sheetName = workbook.SheetNames && workbook.SheetNames[0];
+          if (!sheetName || !workbook.Sheets[sheetName]) {
+            throw new Error(file.name + ": sheet pertama tidak ditemukan.");
+          }
+          matrix = XLSXLib.utils.sheet_to_json(workbook.Sheets[sheetName], {
+            header: 1, defval: "", raw: false, blankrows: false
+          });
+        } else {
+          throw new Error(file.name + ": format tidak didukung. Gunakan XLSX, XLS, atau CSV.");
+        }
+
+        imported.push(matrixToImportedFile(matrix, file));
+      }
+
+      const allHeaders = [];
+      imported.forEach(function (entry) {
+        entry.headers.forEach(function (header) {
+          if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
+        });
+      });
+      ["Kabupaten/Kota (Sumber)", "Kode Kab/Kota (Sumber)", "Tingkat Wilayah", "File Sumber", "Wilayah Lengkap"].forEach(function (header) {
+        if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
+      });
+
+      state.headers = allHeaders;
+      state.rows = imported.reduce(function (result, entry) {
+        entry.rows.forEach(function (row) {
+          const aligned = {};
+          allHeaders.forEach(function (header) { aligned[header] = row[header] == null ? "" : row[header]; });
+          result.push(aligned);
+        });
+        return result;
+      }, []);
+      state.importFiles = files.slice();
+      state.workbooks = [];
+      state.file = {
+        name: files.length + " file kabupaten/kota",
+        files: files.map(function (file) { return file.name; })
+      };
+
+      const regions = Array.from(new Set(imported.map(function (entry) {
+        return entry.regionName || entry.regionCode || entry.file.name;
+      })));
+      $("fileInfo").hidden = false;
+      $("fileInfo").textContent =
+        files.length + " file · " + regions.length + " kabupaten/kota terdeteksi · " +
+        nf.format(state.rows.length) + " baris data. Sheet pertama setiap workbook digunakan.";
+      $("sheetArea").hidden = true;
+      $("headerArea").hidden = false;
+      updateColumnMappings();
+      $("previewPanel").hidden = true;
+      $("previewBtn").disabled = false;
+      notify("Berhasil membaca " + files.length + " file.");
     } catch (error) {
       state.rows = [];
       state.headers = [];
-      $("fileError").textContent = error.message || "File tidak dapat dibaca.";
+      state.importFiles = [];
+      state.workbooks = [];
+      state.file = null;
+      $("fileInfo").hidden = true;
+      $("previewBtn").disabled = true;
+      $("fileError").textContent = error.message || "Salah satu file tidak dapat dibaca.";
     }
   }
+
   function readSelectedSheet() {
-    if (!state.workbook) return;
-    const sheetName = $("sheetSelect").value || state.workbook.SheetNames[0];
-    const sheet = state.workbook.Sheets[sheetName];
-    if (!sheet) throw new Error("Sheet yang dipilih tidak ditemukan.");
-    setMatrix(window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false, blankrows: false }));
+    loadSelectedFile();
   }
   function updateFilterColumns() {
     const options = '<option value="">Semua data / tanpa filter</option>' + state.headers.map(function (header) {
@@ -162,7 +305,7 @@
     $("groupBy").innerHTML = '<option value="">Tidak dikelompokkan</option>' + options;
     const meta = function (header) {
       const normalized = String(header).toLowerCase().replace(/[^a-z0-9]/g,"");
-      return ["tahun","semester","kode","kodewilayah","wilayah","id","no","nomor"].includes(normalized);
+      return ["tahun","semester","kode","kodewilayah","wilayah","id","no","nomor","kabupatenkotasumber","kodekabkotasumber","tingkatwilayah","filesumber","wilayahlengkap"].includes(normalized);
     };
     const numericHeaders = state.headers.filter(function (header) {
       return !meta(header) && state.rows.some(function (row) { return parseNumber(row[header]) !== null; });
@@ -172,7 +315,13 @@
     }).join("");
     $("groupBy").disabled = !state.headers.length;
     $("measureBy").disabled = !numericHeaders.length;
-    const preferredGroup = state.headers.find(function (header) {
+    const levelFilter = $("levelFilter");
+    if (levelFilter) {
+      const hasLevels = state.rows.some(function (row) { return ["Kabupaten/Kota", "Kecamatan", "Desa/Kelurahan"].includes(row["Tingkat Wilayah"]); });
+      levelFilter.disabled = !hasLevels;
+      levelFilter.value = hasLevels ? "Kabupaten/Kota" : "semua";
+    }
+    const preferredGroup = state.headers.find(function (header) { return header === "Kabupaten/Kota (Sumber)"; }) || state.headers.find(function (header) {
       return /wilayah|kabupaten|kota|daerah/i.test(header);
     }) || state.headers.find(function (header) { return !meta(header); }) || state.headers[0];
     if (preferredGroup) $("groupBy").value = preferredGroup;
@@ -193,6 +342,7 @@
       '<div class="advanced-title"><span>03</span><div><b>Pengaturan lanjutan</b><small>Filter, metode hitung, dan format dokumen</small></div></div>' +
       '<div class="advanced-grid">' +
       '<label>Metode perhitungan<select id="aggregation"><option value="sum">Jumlahkan (SUM)</option><option value="count">Hitung baris (COUNT)</option><option value="average">Rata-rata (AVERAGE)</option><option value="share">Persentase dari total (%)</option><option value="min">Nilai terkecil (MIN)</option><option value="max">Nilai terbesar (MAX)</option></select></label>' +
+      '<label>Tingkat wilayah<select id="levelFilter"><option value="Kabupaten/Kota">Kabupaten/Kota</option><option value="Kecamatan">Kecamatan</option><option value="Desa/Kelurahan">Desa/Kelurahan</option><option value="semua">Semua tingkat</option></select></label>' +
       '<label>Urutan hasil<select id="sortOrder"><option value="label-asc">Nama kelompok A–Z</option><option value="label-desc">Nama kelompok Z–A</option><option value="value-desc">Nilai terbesar</option><option value="value-asc">Nilai terkecil</option></select></label>' +
       '<label>Filter berdasarkan kolom<select id="filterColumn" disabled><option value="">Semua data</option></select></label>' +
       '<label>Operator filter<select id="filterOperator"><option value="contains">Mengandung teks</option><option value="equals">Sama dengan</option><option value="not_equals">Tidak sama dengan</option><option value="gt">Lebih besar dari</option><option value="gte">Lebih besar / sama</option><option value="lt">Lebih kecil dari</option><option value="lte">Lebih kecil / sama</option><option value="empty">Kosong</option><option value="not_empty">Tidak kosong</option></select></label>' +
@@ -208,6 +358,8 @@
     if (print && ! $("exportExcelBtn")) print.insertAdjacentHTML("afterend", '<button type="button" class="btn btn-outline" id="exportExcelBtn">Ekspor Excel ↓</button>');
   }
   function filterRows(rows) {
+    const level = $("levelFilter") ? $("levelFilter").value : "semua";
+    if (level && level !== "semua") rows = rows.filter(function (row) { return row["Tingkat Wilayah"] === level; });
     const column = $("filterColumn").value;
     const operator = $("filterOperator").value;
     const value = $("filterValue").value.trim();
@@ -358,13 +510,13 @@
         ? '<div class="summary-grid"><div class="summary-item"><small>Baris sumber</small><b>' + nf.format(state.rows.length) + '</b></div><div class="summary-item"><small>Baris setelah filter</small><b>' + nf.format(filtered.length) + '</b></div><div class="summary-item"><small>Jumlah kelompok</small><b>' + nf.format(groups.length || 1) + "</b></div></div>"
         : "";
       const logo = state.logo ? '<img class="report-logo" src="' + state.logo + '" alt="Logo instansi">' : "";
-      const source = $("sourceNote").value.trim() || ("Sumber file: " + state.file.name);
+      const source = $("sourceNote").value.trim() || ("Sumber " + (state.importFiles && state.importFiles.length ? state.importFiles.length + " file kabupaten/kota" : state.file.name));
       const color = $("headerColor").value || "#dcebea";
       $("reportOutput").innerHTML = '<article class="document" style="--report-header:' + esc(color) + '">' +
         '<div class="document-heading">' + logo + '<div><div class="organization">' + esc(organization) + '</div><h2>' + esc(title) + '</h2><p class="subtitle">' + esc(period) + '</p></div></div>' +
         summary + table + chart +
         '<div class="document-foot"><span>' + esc(source) + '</span><span>Dicetak ' + esc(new Date().toLocaleDateString("id-ID")) + '</span></div></article>';
-      $("previewMeta").textContent = nf.format(filtered.length) + " baris hasil filter · " + state.file.name;
+      $("previewMeta").textContent = nf.format(filtered.length) + " baris hasil filter · " + state.file.name + ($("levelFilter") && $("levelFilter").value !== "semua" ? " · tingkat " + $("levelFilter").value : "");
       $("previewPanel").hidden = false;
       $("previewPanel").scrollIntoView({behavior:"smooth",block:"start"});
       updatePrintRule();
@@ -435,7 +587,8 @@
       });
       state.headers = headers.slice();
       state.file = { name: String(fileName || "data-modul-kependudukan") };
-      state.workbook = null;
+      state.importFiles = [];
+      state.workbooks = [];
       state.reportRows = [];
       state.reportHeaders = [];
       $("fileInfo").hidden = false;
@@ -457,11 +610,11 @@
     injectControls();
     $("fileInput").addEventListener("change", loadSelectedFile);
     $("sheetSelect").addEventListener("change", function () { try { readSelectedSheet(); } catch (e) { $("fileError").textContent = e.message; } });
+    if ($("levelFilter")) $("levelFilter").addEventListener("change", function () { $("previewPanel").hidden = true; });
     $("applyHeader").addEventListener("click", function () {
       setTimeout(function () {
         try {
-          if (state.workbook) readSelectedSheet();
-          else if (state.file) loadSelectedFile();
+          if (state.importFiles.length || state.file) loadSelectedFile();
         } catch (e) { $("fileError").textContent = e.message; }
       }, 0);
     });
@@ -472,7 +625,7 @@
     }, true);
     $("printBtn").addEventListener("click", updatePrintRule);
     $("resetBtn").addEventListener("click", function () {
-      state.rows = []; state.headers = []; state.file = null; state.workbook = null;
+      state.rows = []; state.headers = []; state.file = null; state.importFiles = []; state.workbooks = [];
       state.reportRows = []; state.reportHeaders = []; state.logo = "";
       $("fileInput").value = "";
       $("fileInfo").hidden = true;
