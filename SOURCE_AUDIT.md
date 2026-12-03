@@ -82,4 +82,4 @@ Client meminta geolokasi IP ke layanan pihak ketiga `ipapi.co` dan `ipwho.is`, l
 
 ## Patch keamanan yang disiapkan
 
-Patch lokal (belum diterapkan ke deployment Apps Script produksi) mengubah helper setup, upgrade skema, repair wilayah, accessor Spreadsheet, dan helper autentikasi menjadi fungsi privat berakhiran underscore. `setupDatabase_()` menolak berjalan bila menemukan baris data pada sheet kategori atau AdminAuth, dan password awal untuk database baru dibuat acak. `upgradeDatabaseSchema_()` kini memerlukan konfirmasi eksplisit setelah backup. Lihat file `SECURITY_PATCH_NOTES.md` dalam paket ZIP hasil patch.
+Patch lokal (belum diterapkan ke deployment Apps Script produksi) mengubah helper setup, upgrade skema, repair wilayah, accessor Spreadsheet, dan helper autentikasi menjadi fungsi privat berakhiran underscore. `setupDatabase_()` menolak berjalan bila menemukan baris data pada sheet kategori, AdminAuth, atau sheet permintaan data; password awal untuk database baru dibuat acak. `upgradeDatabaseSchema_()` kini memerlukan konfirmasi eksplisit setelah backup. Lihat file `SECURITY_PATCH_NOTES.md` dalam paket ZIP hasil patch.
