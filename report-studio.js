@@ -403,8 +403,8 @@
       }));
       const csv = lines.map(function (line) {
         return line.map(function (value) { return '"' + String(value).replace(/"/g,'""') + '"'; }).join(";");
-      }).join("\\r\\n");
-      const blob = new Blob(["\\uFEFF" + csv], {type:"text/csv;charset=utf-8"});
+      }).join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], {type:"text/csv;charset=utf-8"});
       const link = document.createElement("a");
       const objectUrl = URL.createObjectURL(blob);
       link.href = objectUrl;
