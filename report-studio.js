@@ -87,6 +87,8 @@
   async function loadSelectedFile() {
     const file = $("fileInput").files && $("fileInput").files[0];
     if (!file) return;
+    state.rows = []; state.headers = []; state.reportRows = []; state.reportHeaders = [];
+    if (file.size > 20 * 1024 * 1024) throw new Error("Ukuran file melebihi 20 MB.");
     state.file = file;
     const extension = file.name.split(".").pop().toLowerCase();
     try {
@@ -210,16 +212,24 @@
     const body = groups.map(function (item) {
       return "<tr><td>" + esc(item.kelompok) + '</td><td class="number">' + nf.format(item.nilai) + '</td><td class="number">' + nf.format(item.jumlahBaris) + "</td></tr>";
     }).join("");
-    const total = operation === "count" ? filteredCount : groups.reduce(function (sum, item) { return sum + item.nilai; }, 0);
+    let overall = 0;
+    if (operation === "count" || operation === "sum") overall = operation === "count" ? filteredCount : groups.reduce(function (sum, item) { return sum + item.nilai; }, 0);
+    else if (operation === "average") {
+      const validCount = groups.reduce(function (sum, item) { return sum + item.nilaiValid; }, 0);
+      const weightedSum = groups.reduce(function (sum, item) { return sum + item.nilai * item.nilaiValid; }, 0);
+      overall = validCount ? weightedSum / validCount : 0;
+    } else if (operation === "min") overall = groups.reduce(function (value, item) { return Math.min(value, item.nilai); }, Infinity);
+    else if (operation === "max") overall = groups.reduce(function (value, item) { return Math.max(value, item.nilai); }, -Infinity);
+    const metricLabel = operation === "count" ? "Jumlah Baris" : method + " " + metric;
     state.reportRows = groups.map(function (item) {
       const obj = {};
       obj[$("groupBy").value || "Kelompok"] = item.kelompok;
-      obj[method + " " + metric] = item.nilai;
+      obj[metricLabel] = item.nilai;
       obj["Jumlah Baris"] = item.jumlahBaris;
       return obj;
     });
     state.reportHeaders = Object.keys(state.reportRows[0] || {});
-    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(method + " " + metric) + '</th><th class="number">Jumlah Baris</th></tr></thead><tbody>' + body + '<tr><th>Total keseluruhan</th><th class="number">' + nf.format(total) + '</th><th class="number">' + nf.format(filteredCount) + "</th></tr></tbody></table></div>";
+    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(metricLabel) + '</th><th class="number">Jumlah Baris</th></tr></thead><tbody>' + body + '<tr><th>Hasil keseluruhan</th><th class="number">' + nf.format(overall) + '</th><th class="number">' + nf.format(filteredCount) + "</th></tr></tbody></table></div>";
   }
   function renderRaw(rows) {
     const columns = Array.from(document.querySelectorAll("#columnChecks input:checked")).map(function (input) { return input.value; });
@@ -348,6 +358,10 @@
       makeReport();
     }, true);
     $("printBtn").addEventListener("click", updatePrintRule);
+    $("resetBtn").addEventListener("click", function () {
+      state.rows = []; state.headers = []; state.file = null; state.workbook = null;
+      state.reportRows = []; state.reportHeaders = []; state.logo = "";
+    }, true);
     $("exportExcelBtn").addEventListener("click", exportExcel);
     $("logoInput").addEventListener("change", function (event) { readLogo(event.target.files[0]); });
     $("orientation").addEventListener("change", updatePrintRule);
