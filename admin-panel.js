@@ -3,6 +3,15 @@
   const $ = function (id) { return document.getElementById(id); };
   const state = { category: "penduduk", data: {}, loggedIn: false, editing: false, busy: false };
   const numberFormat = new Intl.NumberFormat("id-ID");
+  const DISTRICT_LABELS = {
+    "2101":"Kabupaten Bintan",
+    "2102":"Kabupaten Karimun",
+    "2103":"Kabupaten Natuna",
+    "2104":"Kabupaten Lingga",
+    "2105":"Kabupaten Kepulauan Anambas",
+    "2171":"Kota Batam",
+    "2172":"Kota Tanjungpinang"
+  };
   let noticeTimer;
 
   function esc(value) {
@@ -214,7 +223,10 @@
     const years = Array.from(new Set(rows.map(function (r) { return String(r.tahun || ""); }).filter(Boolean))).sort();
     const districts = Array.from(new Set(rows.map(function (r) { return String(r.kode || "").slice(0,4); }).filter(Boolean))).sort();
     $("adminYear").innerHTML = '<option value="">Semua tahun</option>' + years.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
-    $("adminDistrict").innerHTML = '<option value="">Semua wilayah</option>' + districts.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
+    $("adminDistrict").innerHTML = '<option value="">Semua wilayah</option>' + districts.map(function (v) {
+      const label = DISTRICT_LABELS[v] || ("Kode " + v);
+      return '<option value="' + esc(v) + '">' + esc(label) + " (" + esc(v) + ")</option>";
+    }).join("");
   }
   function filteredRows() {
     const year = $("adminYear").value, semester = $("adminSemester").value, district = $("adminDistrict").value;
