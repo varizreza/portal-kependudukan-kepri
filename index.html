@@ -32,7 +32,7 @@
             <div class="portal-connect-icon">↗</div>
             <div class="portal-connect-copy">
               <h2>Hubungkan Portal Apps Script</h2>
-              <p>Masukkan URL Web App dari deployment Apps Script yang digunakan oleh Google Sites. Antarmuka dashboard, GIS, administrasi, permintaan data, dan fungsi backend tetap dijalankan oleh aplikasi sumber.</p>
+              <p>PWA otomatis terhubung ke Web App Apps Script yang telah ditetapkan. Antarmuka dashboard, GIS, administrasi, permintaan data, dan fungsi backend tetap dijalankan oleh aplikasi sumber. URL dapat diubah dari Pengaturan Admin bila deployment berganti.</p>
             </div>
             <form id="portalConnectForm">
               <label for="portalAppUrl">URL Web App Apps Script</label>
@@ -41,7 +41,7 @@
                 <button class="btn btn-primary" type="submit" id="portalConnectButton">Simpan & buka portal →</button>
                 <a class="btn btn-outline" href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Buka Apps Script</a>
               </div>
-              <p class="portal-connect-help">URL disimpan pada perangkat ini. Untuk mengganti URL setelah portal berjalan, buka menu Admin di dalam aplikasi dan lakukan login terlebih dahulu.</p>
+              <p class="portal-connect-help">URL bawaan ditanam pada kode PWA sehingga perangkat baru langsung terhubung. Untuk mengganti URL deployment, buka Pengaturan PWA melalui menu Admin.</p>
               <p class="portal-connect-error" id="portalConnectError" role="alert"></p>
             </form>
           </section>
