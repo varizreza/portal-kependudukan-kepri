@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "" };
+  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "", adminSource: null, adminSourcePending: null };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
   let xlsxLoaderPromise = null;
@@ -351,6 +351,7 @@
 
   async function initializeSavedDatasets() {
     await refreshSavedDatasets();
+    if (window.__PORTAL_ADMIN_SOURCE_CONTEXT) return;
     let lastKey = "";
     try { lastKey = localStorage.getItem(LAST_DATASET_KEY) || ""; } catch (error) {}
     const groups = groupSavedRecords(savedRecordsCache);
@@ -381,6 +382,337 @@
     } catch (error) {
       notify(error.message || "File asli gagal diunduh.");
     }
+  }
+
+  function setAdminSourceStatus(message, isError) {
+    const node = $("adminSourceStatus");
+    if (!node) return;
+    node.textContent = message || "";
+    node.classList.toggle("error", !!isError);
+    node.classList.toggle("notice-success", !isError && !!message);
+  }
+
+  function fillSelectOptions(select, items, placeholder, selected) {
+    if (!select) return;
+    const options = ['<option value="">' + esc(placeholder || "Pilih...") + '</option>'];
+    (items || []).forEach(function (item) {
+      const value = typeof item === "object" ? item.key : item;
+      const label = typeof item === "object" ? (item.title || item.label || item.key) : item;
+      options.push('<option value="' + esc(value) + '">' + esc(label) + '</option>');
+    });
+    select.innerHTML = options.join("");
+    if (selected && Array.from(select.options).some(function (option) { return option.value === String(selected); })) {
+      select.value = String(selected);
+    }
+  }
+
+  function getAdminSourceFiltersFromUI() {
+    return {
+      category: $("adminSourceCategory") ? $("adminSourceCategory").value : "",
+      tahun: $("adminSourceYear") ? $("adminSourceYear").value : "",
+      semester: $("adminSourceSemester") ? $("adminSourceSemester").value : "",
+      rentangUsiaAkta: $("adminSourceAgeRange") ? $("adminSourceAgeRange").value : ""
+    };
+  }
+
+  function updateAdminSourceAgeVisibility() {
+    const wrapper = $("adminSourceAgeRangeWrap");
+    const category = $("adminSourceCategory") ? $("adminSourceCategory").value : "";
+    if (wrapper) wrapper.hidden = category !== "kelahiran";
+  }
+
+  function deriveAdminRegionRows(sourceRows) {
+    const rootNames = Object.create(null);
+    (sourceRows || []).forEach(function (row) {
+      const code = String(row.kode || row.kode_wilayah || "").replace(/\D/g, "");
+      if (code.length === 4) rootNames[code] = String(row.wilayah || row.nama_wilayah || "").trim();
+    });
+
+    return (sourceRows || []).map(function (sourceRow) {
+      const row = Object.assign({}, sourceRow || {});
+      const code = String(row.kode || row.kode_wilayah || "").replace(/\D/g, "");
+      const rootCode = code.length >= 4 ? code.slice(0, 4) : "";
+      let level = "Lainnya";
+      if (code.length === 4) level = "Kabupaten/Kota";
+      else if (code.length === 6) level = "Kecamatan";
+      else if (code.length > 6) level = "Desa/Kelurahan";
+
+      const areaName = String(row.wilayah || row.nama_wilayah || "").trim();
+      const rootName = rootNames[rootCode] || (level === "Kabupaten/Kota" ? areaName : "");
+      row["Kabupaten/Kota (Sumber)"] = rootName;
+      row["Kode Kab/Kota (Sumber)"] = rootCode;
+      row["Tingkat Wilayah"] = level;
+      row["Wilayah Lengkap"] = areaName && rootName && areaName.toLocaleUpperCase("id") !== rootName.toLocaleUpperCase("id")
+        ? areaName + " — " + rootName
+        : (areaName || rootName || "");
+      row["File Sumber"] = "Spreadsheet Admin";
+
+      const laki = parseNumber(row.laki);
+      const perempuan = parseNumber(row.perempuan);
+      if (laki !== null && perempuan !== null) row["Jumlah Penduduk"] = laki + perempuan;
+      return row;
+    });
+  }
+
+  function preferredAdminMeasure(category, numericHeaders) {
+    const preferences = {
+      penduduk: ["jumlahpenduduk", "kk"],
+      kk: ["jmlkk", "kk_laki"],
+      ktp: ["wktp", "rekam", "ktp"],
+      kia: ["jml", "mmlk"],
+      kelahiran: ["jml", "mmlk"],
+      pendidikan: ["tdkblmsekolahjml", "sltpjml", "slta_jml"],
+      usiasekolah: ["sdjml", "smpjml", "smajml", "ptjml"],
+      perkawinan: ["kawinl", "blmkawinl"],
+      umur: ["u0_4jml", "u5_9jml"]
+    };
+    const preferred = (preferences[category] || []).map(normalizeHeader);
+    for (let i = 0; i < preferred.length; i++) {
+      const match = numericHeaders.find(function (header) {
+        return normalizeHeader(header) === preferred[i];
+      });
+      if (match) return match;
+    }
+    return "";
+  }
+
+  function applyAdminSourceData(payload) {
+    const sourceRows = Array.isArray(payload.rows) ? payload.rows : [];
+    if (!sourceRows.length) {
+      clearCurrentDatasetView();
+      setAdminSourceStatus("Tidak ditemukan data pada kategori dan periode yang dipilih di Spreadsheet Admin.", true);
+      throw new Error("Tidak ada baris data untuk kategori dan periode tersebut.");
+    }
+
+    const category = payload.category || state.adminSource.filters.category;
+    const filters = payload.filters || state.adminSource.filters;
+    const rows = deriveAdminRegionRows(sourceRows);
+    const headers = [];
+    rows.forEach(function (row) {
+      Object.keys(row).forEach(function (header) {
+        if (headers.indexOf(header) === -1) headers.push(header);
+      });
+    });
+
+    state.rows = rows;
+    state.headers = headers;
+    state.file = {
+      name: "Data Admin — " + (payload.categoryTitle || category) + " — " + filters.tahun + " " + filters.semester
+    };
+    state.importFiles = [];
+    state.workbooks = [];
+    state.reportRows = [];
+    state.reportHeaders = [];
+    state.activeDatasetKey = "";
+    state.adminSource.filters = filters;
+
+    $("fileInfo").hidden = false;
+    $("fileInfo").textContent = nf.format(rows.length) + " baris dibaca langsung dari Spreadsheet Admin · " +
+      (payload.categoryTitle || category) + " · " + filters.tahun + " " + filters.semester +
+      ". Data tidak disalin ke penyimpanan lokal.";
+    $("sheetArea").hidden = true;
+    $("headerArea").hidden = true;
+    if ($("datasetLabelInput")) $("datasetLabelInput").value = "";
+    updateColumnMappings();
+
+    const numericHeaders = state.headers.filter(function (header) {
+      return !["id", "tahun", "semester", "kode", "wilayah"].includes(normalizeHeader(header)) &&
+        state.rows.some(function (row) { return parseNumber(row[header]) !== null; });
+    });
+    const measure = preferredAdminMeasure(category, numericHeaders);
+    if (measure && $("measureBy")) $("measureBy").value = measure;
+
+    if ($("levelFilter")) {
+      $("levelFilter").value = rows.some(function (row) { return row["Tingkat Wilayah"] === "Kabupaten/Kota"; })
+        ? "Kabupaten/Kota"
+        : (rows.some(function (row) { return row["Tingkat Wilayah"] === "Kecamatan"; }) ? "Kecamatan" : "semua");
+    }
+    if ($("groupBy") && state.headers.indexOf("Kabupaten/Kota (Sumber)") !== -1) {
+      $("groupBy").value = $("levelFilter") && $("levelFilter").value === "Kabupaten/Kota"
+        ? "Kabupaten/Kota (Sumber)"
+        : "Wilayah Lengkap";
+    }
+
+    $("previewPanel").hidden = true;
+    $("previewBtn").disabled = false;
+    $("reportMode").value = "aggregate";
+    $("reportTitle").value = "DATA " + String(payload.categoryTitle || category).toUpperCase() + " PROVINSI KEPULAUAN RIAU";
+    $("period").value = filters.semester + " Tahun " + filters.tahun;
+    $("sourceNote").value = "Sumber: Database Portal Kependudukan Kepri (Spreadsheet Admin)";
+    setAdminSourceStatus(
+      "Terhubung · " + (payload.categoryTitle || category) + " · " + filters.tahun + " " + filters.semester +
+      " · " + nf.format(rows.length) + " baris. Data dibaca langsung dari Spreadsheet, tidak diunggah atau disimpan ulang.",
+      false
+    );
+  }
+
+  function receiveAdminSourceResponse(payload) {
+    const pending = state.adminSourcePending;
+    if (!pending) return false;
+    if (payload && payload.requestId && payload.requestId !== pending.requestId) return false;
+
+    clearTimeout(pending.timeout);
+    if (pending.script && pending.script.parentNode) pending.script.parentNode.removeChild(pending.script);
+    state.adminSourcePending = null;
+
+    if (!payload || payload.status !== "success") {
+      const error = new Error(payload && payload.message ? payload.message : "Data dari Admin gagal dibaca.");
+      setAdminSourceStatus(error.message, true);
+      pending.reject(error);
+      return false;
+    }
+
+    try {
+      applyAdminSourceData(payload);
+      pending.resolve(payload);
+      notify("Data dari Admin berhasil dimuat.");
+      return true;
+    } catch (error) {
+      setAdminSourceStatus(error.message, true);
+      pending.reject(error);
+      return false;
+    }
+  }
+
+  function requestAdminSourceData(filters) {
+    if (!state.adminSource || !state.adminSource.apiUrl || !state.adminSource.sessionKey) {
+      return Promise.reject(new Error("Belum ada sesi baca data Admin. Buka Report Studio melalui Menu Admin."));
+    }
+    if (!filters.tahun || !filters.semester) {
+      return Promise.reject(new Error("Pilih tahun dan semester data terlebih dahulu."));
+    }
+
+    if (state.adminSourcePending) {
+      const old = state.adminSourcePending;
+      clearTimeout(old.timeout);
+      if (old.script && old.script.parentNode) old.script.parentNode.removeChild(old.script);
+      old.reject(new Error("Permintaan sebelumnya digantikan oleh pilihan filter terbaru."));
+      state.adminSourcePending = null;
+    }
+
+    const requestId = "rs_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const script = document.createElement("script");
+    script.async = true;
+
+    const endpoint = new URL(state.adminSource.apiUrl);
+    endpoint.searchParams.set("action", "reportStudioData");
+    endpoint.searchParams.set("session", state.adminSource.sessionKey);
+    endpoint.searchParams.set("requestId", requestId);
+    endpoint.searchParams.set("category", filters.category || "penduduk");
+    endpoint.searchParams.set("tahun", filters.tahun);
+    endpoint.searchParams.set("semester", filters.semester);
+    if (filters.rentangUsiaAkta) endpoint.searchParams.set("rentangUsiaAkta", filters.rentangUsiaAkta);
+    endpoint.searchParams.set("_", String(Date.now()));
+    script.src = endpoint.toString();
+
+    return new Promise(function (resolve, reject) {
+      const timeout = window.setTimeout(function () {
+        if (state.adminSourcePending && state.adminSourcePending.requestId === requestId) {
+          state.adminSourcePending = null;
+          if (script.parentNode) script.parentNode.removeChild(script);
+          const error = new Error("Server Admin tidak membalas permintaan data. Periksa deployment Apps Script dan coba lagi.");
+          setAdminSourceStatus(error.message, true);
+          reject(error);
+        }
+      }, 35000);
+
+      state.adminSourcePending = {
+        requestId: requestId,
+        script: script,
+        timeout: timeout,
+        resolve: resolve,
+        reject: reject
+      };
+      script.onerror = function () {
+        if (!state.adminSourcePending || state.adminSourcePending.requestId !== requestId) return;
+        clearTimeout(timeout);
+        state.adminSourcePending = null;
+        const error = new Error("Koneksi ke Web App Apps Script gagal. Pastikan deployment terbaru sudah diterbitkan.");
+        setAdminSourceStatus(error.message, true);
+        reject(error);
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function loadAdminSourceFromUI() {
+    const filters = getAdminSourceFiltersFromUI();
+    const button = $("loadAdminSourceBtn");
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Mengambil data...";
+    }
+    setAdminSourceStatus("Membaca data dari Spreadsheet Admin...", false);
+
+    return requestAdminSourceData(filters)
+      .catch(function (error) {
+        setAdminSourceStatus(error.message || "Pengambilan data gagal.", true);
+      })
+      .finally(function () {
+        if (button) {
+          button.disabled = !state.adminSource;
+          button.textContent = "Ambil data dari Admin";
+        }
+      });
+  }
+
+  function connectAdminSource(context) {
+    if (!context || !context.apiUrl || !context.sessionKey) {
+      setAdminSourceStatus("Sesi data Admin tidak ditemukan. Kembali ke menu Admin dan buka Report Studio lagi.", true);
+      return Promise.resolve(false);
+    }
+
+    let apiUrl;
+    try {
+      apiUrl = new URL(context.apiUrl).toString();
+      const parsed = new URL(apiUrl);
+      if (parsed.protocol !== "https:" || parsed.hostname !== "script.google.com" ||
+          !/^\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(parsed.pathname)) {
+        throw new Error("URL Web App Apps Script tidak valid.");
+      }
+      if (!/^[A-Fa-f0-9]{64}$/.test(String(context.sessionKey))) {
+        throw new Error("Kunci sesi data Admin tidak valid.");
+      }
+    } catch (error) {
+      setAdminSourceStatus(error.message || "Koneksi Admin tidak valid.", true);
+      return Promise.resolve(false);
+    }
+
+    state.adminSource = {
+      apiUrl: apiUrl,
+      sessionKey: String(context.sessionKey),
+      meta: context.meta || {},
+      filters: {}
+    };
+
+    const meta = context.meta || {};
+    const selected = meta.selectedFilters || {};
+    fillSelectOptions($("adminSourceCategory"), meta.categories || [], "Pilih kategori", selected.category || "penduduk");
+    fillSelectOptions($("adminSourceYear"), meta.years || [], "Pilih tahun", selected.tahun || "");
+    fillSelectOptions($("adminSourceSemester"), meta.semesters || [], "Pilih semester", selected.semester || "");
+    updateAdminSourceAgeVisibility();
+    if ($("adminSourceAgeRange")) $("adminSourceAgeRange").value = selected.rentangUsiaAkta || "";
+
+    const button = $("loadAdminSourceBtn");
+    if (button) button.disabled = false;
+    setAdminSourceStatus("Sesi baca-saja Admin aktif selama kurang lebih " +
+      Math.round((meta.expiresIn || 1800) / 60) + " menit.", false);
+
+    const filters = getAdminSourceFiltersFromUI();
+    if (!filters.tahun && meta.years && meta.years.length) {
+      filters.tahun = String(meta.years[meta.years.length - 1]);
+      if ($("adminSourceYear")) $("adminSourceYear").value = filters.tahun;
+    }
+    if (!filters.semester && meta.semesters && meta.semesters.length) {
+      const semesterTwo = meta.semesters.find(function (semester) { return /ii|2/i.test(String(semester)); });
+      filters.semester = String(semesterTwo || meta.semesters[meta.semesters.length - 1]);
+      if ($("adminSourceSemester")) $("adminSourceSemester").value = filters.semester;
+    }
+    if (!filters.category) filters.category = "penduduk";
+    return requestAdminSourceData(filters).then(function () { return true; }).catch(function (error) {
+      setAdminSourceStatus(error.message || "Data Admin gagal dimuat.", true);
+      return false;
+    });
   }
 
   function clearCurrentDatasetView() {
@@ -693,7 +1025,10 @@
     }) || state.headers.find(function (header) { return !meta(header); }) || state.headers[0];
     if (preferredGroup) $("groupBy").value = preferredGroup;
     if (numericHeaders.length) {
-      const preferredMeasure = numericHeaders.find(function (header) { return ["jml","jumlah","total"].includes(normalizeHeader(header)); });
+      const adminPreferred = state.adminSource ? preferredAdminMeasure(state.adminSource.filters.category, numericHeaders) : "";
+      const preferredMeasure = adminPreferred || numericHeaders.find(function (header) {
+        return ["jml","jumlah","total"].includes(normalizeHeader(header));
+      });
       $("measureBy").value = preferredMeasure || numericHeaders[0];
     }
     $("columnChecks").innerHTML = state.headers.map(function (header,index) {
@@ -951,6 +1286,9 @@
   }
 
   window.PortalReport = {
+    connectAdminSource: connectAdminSource,
+    loadAdminSource: loadAdminSourceFromUI,
+    receiveAdminData: receiveAdminSourceResponse,
     loadRows: function (rows, headers, fileName, title, period, sourceNote) {
       if (!Array.isArray(rows) || !rows.length) throw new Error("Tidak ada data modul yang dapat dimasukkan ke Report Generator.");
       if (!Array.isArray(headers) || !headers.length) throw new Error("Kolom laporan tidak tersedia.");
@@ -984,6 +1322,8 @@
   function bind() {
     injectControls();
     $("fileInput").addEventListener("change", loadSelectedFile);
+    if ($("loadAdminSourceBtn")) $("loadAdminSourceBtn").addEventListener("click", loadAdminSourceFromUI);
+    if ($("adminSourceCategory")) $("adminSourceCategory").addEventListener("change", updateAdminSourceAgeVisibility);
     const savedSelect = $("savedDatasetSelect");
     if (savedSelect) savedSelect.addEventListener("change", function () { renderSavedFileList(savedSelect.value); });
     const loadSavedButton = $("loadSavedDatasetBtn");
