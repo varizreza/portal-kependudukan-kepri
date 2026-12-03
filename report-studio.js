@@ -315,6 +315,7 @@
     });
 
     state.headers = allHeaders;
+    state.reportHierarchy = null;
     state.rows = records.reduce(function (result, record) {
       (record.rows || []).forEach(function (row) {
         const aligned = {};
@@ -725,6 +726,7 @@
   }
 
   function clearCurrentDatasetView() {
+    state.reportHierarchy = null;
     state.rows = [];
     state.headers = [];
     state.file = null;
@@ -1644,6 +1646,8 @@
              operation === "max" ? hierarchyAggregateMetric(districtEntry[1], metric, "max") : districtValue);
           html.push('<tr class="hierarchy-subtotal-row"><th colspan="2">Subtotal ' + esc(districtName) + '</th><th class="number">' + formatMetric(districtDisplay, operation) + '</th></tr>');
         });
+        const regionDisplay = operation === "share" ? (overallSum ? regionValue / overallSum * 100 : 0) : regionValue;
+        html.push('<tr class="hierarchy-region-subtotal-row"><th colspan="2">Subtotal ' + esc(regionName) + '</th><th class="number">' + formatMetric(regionDisplay, operation) + '</th></tr>');
       }
     });
 
@@ -1989,6 +1993,7 @@
     loadRows: function (rows, headers, fileName, title, period, sourceNote) {
       if (!Array.isArray(rows) || !rows.length) throw new Error("Tidak ada data modul yang dapat dimasukkan ke Report Generator.");
       if (!Array.isArray(headers) || !headers.length) throw new Error("Kolom laporan tidak tersedia.");
+      state.reportHierarchy = null;
       state.rows = rows.map(function (row) {
         const copy = {};
         headers.forEach(function (header) { copy[header] = row[header] == null ? "" : row[header]; });
@@ -2106,7 +2111,7 @@
     });
     $("resetBtn").addEventListener("click", function () {
       state.rows = []; state.headers = []; state.file = null; state.importFiles = []; state.workbooks = []; state.activeDatasetKey = "";
-      state.reportRows = []; state.reportHeaders = []; state.logo = "";
+      state.reportRows = []; state.reportHeaders = []; state.logo = ""; state.reportHierarchy = null;
       $("fileInput").value = "";
       $("fileInfo").hidden = true;
       $("sheetArea").hidden = true;
