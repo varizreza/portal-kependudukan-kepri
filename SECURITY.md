@@ -1,18 +1,24 @@
 # Security Policy
 
-This is a public frontend repository. Only static application source and non-sensitive documentation may be committed.
+This is a public PWA repository. Only frontend source and non-sensitive documentation may be committed.
 
 Never commit:
-- NIK, KK numbers, names, exact addresses, phone numbers, or identifiable population records.
-- Raw data files, report exports, backups, or screenshots containing personal information.
-- Passwords, tokens, API keys, private Spreadsheet IDs, Apps Script deployment credentials, or default production logins.
+- NIK, KK numbers, names, exact addresses, phone numbers, individual-level population data, or source spreadsheets.
+- Report exports, backups, or screenshots containing identifiable data.
+- Spreadsheet IDs, Drive folder IDs, deployment secrets, passwords, hashes, salts, API keys, or session tokens.
 
-Report Generator reads selected CSV and Excel files in the browser. Do not add automatic upload or telemetry of these source files without a separate privacy and security review.
+## Apps Script application
 
-Before connecting Apps Script:
-- Remove hardcoded credentials and default passwords.
-- Enforce authorization on the server for every read/write action.
-- Validate action names, input schema, file sizes, and returned fields server-side.
-- Do not treat hidden buttons, iframe messages, or client-side role flags as authorization.
-- Restrict iframe messaging to explicit origins and validate message origin and payload schema.
-- Return only fields required by the authorized caller.
+The source project is deployed with anonymous web-app access so the public dashboard can be viewed. Therefore:
+
+- Keep all admin mutations behind server-side token validation (`requireAdmin_`).
+- Do not expose setup, schema migration, repair, or authorization helpers as callable public Apps Script functions.
+- Review every globally named Apps Script function: browser clients can call functions exposed by `google.script.run`.
+- Ensure publicly readable sheets contain only approved aggregate statistics, never individual-level personal records.
+- Protect data-request tracking from email enumeration and review access to Drive file links.
+- Set allowed export email domains in the private Apps Script configuration if exports should be restricted.
+- Do not run destructive setup functions on production without backup and a verified migration plan.
+
+## Report Studio
+
+CSV/Excel input is processed in the browser and is not uploaded to the repository or Apps Script. Do not add source-file uploads or telemetry without a separate privacy and security review.
