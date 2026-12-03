@@ -28,13 +28,15 @@ Jangan letakkan nilai-nilai tersebut di source code atau repository GitHub.
 1. Buat project Apps Script baru.
 2. Salin Code.gs sebagai file script dan Bridge.html sebagai file HTML bernama persis Bridge.
 3. Tambahkan ketiga Script Properties di atas.
-4. Jalankan setupPortalSheets() sekali dari Apps Script Editor. Fungsi ini hanya membuat sheet kategori yang belum ada; tidak menghapus atau menulis ulang sheet yang sudah ada.
-5. Jalankan initializePortalAdmin() sekali. Fungsi ini membuat salt dan hash password di Script Properties, lalu menghapus property password sementara PORTAL_ADMIN_SETUP_PASSWORD.
-6. Simpan project dan deploy sebagai **Web app**:
+4. Jalankan verifyPortalSheets() dari Apps Script Editor terlebih dahulu. Fungsi ini hanya membaca header dan tidak mengubah data. Pastikan semua kategori berstatus OK.
+5. Jika ada sheet berstatus MISSING, jalankan setupPortalSheets(). Fungsi ini hanya membuat sheet kategori yang belum ada; tidak menghapus atau menulis ulang sheet yang sudah ada. Setelah itu jalankan kembali verifyPortalSheets().
+6. Jika ada HEADER_MISMATCH, jangan lanjutkan integrasi atau impor. Cocokkan header dengan skema asli dan audit dahulu sebelum mengubah sheet operasional.
+7. Jalankan initializePortalAdmin() sekali. Fungsi ini membuat salt dan hash password di Script Properties, lalu menghapus property password sementara PORTAL_ADMIN_SETUP_PASSWORD.
+8. Simpan project dan deploy sebagai **Web app**:
    - Execute as: **Me**
    - Who has access: **Anyone**
-7. Buat deployment baru dan salin URL Web App yang berakhiran /exec.
-8. Buka PWA → Pengaturan → Integrasi Google Apps Script, masukkan URL tersebut, lalu tekan **Simpan & tes koneksi** dan **Uji baca data**.
+9. Buat deployment baru dan salin URL Web App yang berakhiran /exec.
+10. Buka PWA → Pengaturan → Integrasi Google Apps Script, masukkan URL tersebut, lalu tekan **Simpan & tes koneksi** dan **Uji baca data**.
 
 PWA akan menambahkan parameter bridge=1 secara otomatis.
 
@@ -55,3 +57,8 @@ PWA akan menambahkan parameter bridge=1 secara otomatis.
 - Jangan menyalin HASHED_SECRET, password bawaan, atau kode login lama ke PWA publik.
 - Sheet sumber harus berisi data agregat. Jangan simpan NIK, nama lengkap, nomor KK, alamat rinci, atau data pribadi individu dalam sheet yang dibuka melalui endpoint publik.
 - Project lama dan Google Sites tidak berubah oleh file template ini. Cutover dilakukan setelah URL bridge berhasil diuji dan fitur admin baru siap.
+
+
+## Verifikasi struktur Spreadsheet
+
+verifyPortalSheets() membandingkan header seluruh sembilan sheet dengan header yang digunakan backend lama. Endpoint baca, tambah, edit, hapus, dan impor juga memeriksa header sebelum menyentuh baris. Pemeriksaan ini mencegah data dibaca dari susunan kolom yang salah. Fungsi verifikasi tidak menulis atau menghapus data.
