@@ -269,7 +269,7 @@ function portalNormalizeRecord_(category, source) {
     } else if (key === "wilayah") {
       const name = String(raw == null ? "" : raw).trim();
       if (!name || name.length > 150) throw new Error("Nama wilayah wajib diisi dan maksimal 150 karakter.");
-      record[key] = name.replace(/^[=+@]/, "'");
+      record[key] = name.replace(/^[=+\-@]/, "'");
     } else {
       if (raw === "" || raw === null || raw === undefined) {
         record[key] = "";
