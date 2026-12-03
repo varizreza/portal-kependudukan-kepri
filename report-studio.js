@@ -209,8 +209,9 @@
     const operation = $("aggregation").value;
     const metric = $("measureBy").value || "Jumlah Baris";
     const method = {sum:"Jumlah",count:"Jumlah Baris",average:"Rata-rata",min:"Minimum",max:"Maksimum"}[operation];
+    const includeSourceCount = operation !== "count";
     const body = groups.map(function (item) {
-      return "<tr><td>" + esc(item.kelompok) + '</td><td class="number">' + nf.format(item.nilai) + '</td><td class="number">' + nf.format(item.jumlahBaris) + "</td></tr>";
+      return "<tr><td>" + esc(item.kelompok) + '</td><td class="number">' + nf.format(item.nilai) + (includeSourceCount ? '</td><td class="number">' + nf.format(item.jumlahBaris) : "") + "</td></tr>";
     }).join("");
     let overall = 0;
     if (operation === "count" || operation === "sum") overall = operation === "count" ? filteredCount : groups.reduce(function (sum, item) { return sum + item.nilai; }, 0);
@@ -230,11 +231,13 @@
       const obj = {};
       obj[$("groupBy").value || "Kelompok"] = item.kelompok;
       obj[metricLabel] = item.nilai;
-      obj["Jumlah Baris"] = item.jumlahBaris;
+      if (includeSourceCount) obj["Jumlah Baris Sumber"] = item.jumlahBaris;
       return obj;
     });
     state.reportHeaders = Object.keys(state.reportRows[0] || {});
-    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(metricLabel) + '</th><th class="number">Jumlah Baris</th></tr></thead><tbody>' + body + '<tr><th>Hasil keseluruhan</th><th class="number">' + nf.format(overall) + '</th><th class="number">' + nf.format(filteredCount) + "</th></tr></tbody></table></div>";
+    const sourceCountHeader = includeSourceCount ? '<th class="number">Jumlah Baris Sumber</th>' : "";
+    const totalSourceCount = includeSourceCount ? '<th class="number">' + nf.format(filteredCount) + "</th>" : "";
+    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(metricLabel) + '</th>' + sourceCountHeader + '</tr></thead><tbody>' + body + '<tr><th>Hasil keseluruhan</th><th class="number">' + nf.format(overall) + '</th>' + totalSourceCount + "</tr></tbody></table></div>";
   }
   function renderRaw(rows) {
     const columns = Array.from(document.querySelectorAll("#columnChecks input:checked")).map(function (input) { return input.value; });
@@ -366,6 +369,7 @@
     $("resetBtn").addEventListener("click", function () {
       state.rows = []; state.headers = []; state.file = null; state.workbook = null;
       state.reportRows = []; state.reportHeaders = []; state.logo = "";
+      if ($("logoInput")) $("logoInput").value = "";
     }, true);
     $("exportExcelBtn").addEventListener("click", exportExcel);
     $("logoInput").addEventListener("change", function (event) { readLogo(event.target.files[0]); });
