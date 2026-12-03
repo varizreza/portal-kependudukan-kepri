@@ -31,3 +31,25 @@
   .portal-connect-actions .btn{width:100%}
   .portal-frame-actions .btn{font-size:9px;padding:7px 8px}
 }
+
+
+/* Focused embedded app mode: only the source app scrolls, not the PWA page. */
+body.portal-fullscreen{height:100vh;min-height:100vh;overflow:hidden}
+body.portal-fullscreen .main{height:100vh;min-height:100vh;overflow:hidden}
+body.portal-fullscreen .topbar,
+body.portal-fullscreen .footer{display:none!important}
+body.portal-fullscreen .content{height:100vh;min-height:0;max-width:none;width:100%;padding:0;overflow:hidden;flex:1}
+body.portal-fullscreen #page-dashboard{height:100vh;min-height:0}
+body.portal-fullscreen #page-dashboard>.page-heading,
+body.portal-fullscreen #page-dashboard>.portal-preservation-note{display:none!important}
+body.portal-fullscreen .portal-frame-panel{height:100vh;min-height:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column}
+body.portal-fullscreen .portal-frame-toolbar{height:38px;min-height:38px;flex:none;padding:4px 9px;background:#f8fafb}
+body.portal-fullscreen .portal-frame-state{font-size:9px}
+body.portal-fullscreen .portal-frame-actions .btn{padding:5px 8px;font-size:9px}
+body.portal-fullscreen .portal-frame-panel iframe{display:block;flex:1 1 auto;width:100%;height:calc(100vh - 38px);min-height:0;border:0}
+body.portal-fullscreen #page-dashboard .portal-connect-panel{display:none!important}
+body.portal-fullscreen .content{scrollbar-width:none}
+@media(max-width:760px){
+  body.portal-fullscreen .portal-frame-toolbar{height:auto;min-height:42px;padding:5px 7px}
+  body.portal-fullscreen .portal-frame-panel iframe{height:calc(100vh - 42px)}
+}
