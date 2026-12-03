@@ -5,7 +5,7 @@ Sumber: `PROJECT PORTAL DATA AGREGAT(1).zip`
 
 ## Ringkasan
 
-ZIP ini adalah project portal yang jauh lebih lengkap daripada source yang diperiksa sebelumnya. Ada 17 file: Apps Script server (`.gs`), halaman HTML, CSS, JavaScript, dan manifest Apps Script. Pemeriksaan menemukan 220 deklarasi fungsi server dengan 220 nama unik; tidak ditemukan deklarasi fungsi server duplikat.
+ZIP ini adalah project portal yang jauh lebih lengkap daripada source yang diperiksa sebelumnya. Ada 18 file: Apps Script server (`.gs`), halaman HTML, CSS, JavaScript, dan manifest Apps Script. Pemeriksaan menemukan 220 deklarasi fungsi server dengan 220 nama unik; tidak ditemukan deklarasi fungsi server duplikat.
 
 Aplikasi utamanya dirender oleh `doGet()` melalui `Index.html`, dan sudah mengaktifkan `ALLOWALL` untuk framing. Ini memungkinkan PWA GitHub menjadi pintu masuk dengan memuat aplikasi Apps Script yang sama di iframe, sehingga `google.script.run` dan fungsi-fungsi lama tetap bekerja tanpa dibuat ulang melalui API bridge.
 
@@ -78,3 +78,8 @@ Client meminta geolokasi IP ke layanan pihak ketiga `ipapi.co` dan `ipwho.is`, l
 - Report Studio tetap menjadi modul tambahan terpisah yang membaca file lokal pada browser.
 - Perubahan pada aplikasi Apps Script tetap perlu diterapkan dan dideploy pada project Apps Script; perubahan PWA/Report Studio dapat dipush melalui GitHub.
 
+
+
+## Patch keamanan yang disiapkan
+
+Patch lokal (belum diterapkan ke deployment Apps Script produksi) mengubah helper setup, upgrade skema, repair wilayah, accessor Spreadsheet, dan helper autentikasi menjadi fungsi privat berakhiran underscore. `setupDatabase_()` menolak berjalan bila menemukan baris data pada sheet kategori atau AdminAuth, dan password awal untuk database baru dibuat acak. `upgradeDatabaseSchema_()` kini memerlukan konfirmasi eksplisit setelah backup. Lihat file `SECURITY_PATCH_NOTES.md` dalam paket ZIP hasil patch.
