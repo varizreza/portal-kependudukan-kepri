@@ -249,7 +249,7 @@
     state.reportHeaders = Object.keys(state.reportRows[0] || {});
     const sourceCountHeader = includeSourceCount ? '<th class="number">Jumlah Baris Sumber</th>' : "";
     const totalSourceCount = includeSourceCount ? '<th class="number">' + nf.format(filteredCount) + "</th>" : "";
-    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(metricLabel) + '</th>' + sourceCountHeader + '</tr></thead><tbody>' + body + '<tr><th>Hasil keseluruhan</th><th class="number">' + nf.format(overall) + '</th>' + totalSourceCount + "</tr></tbody></table></div>";
+    return '<div class="table-wrap"><table class="result-table"><thead><tr><th>' + esc($("groupBy").value || "Kelompok") + '</th><th class="number">' + esc(metricLabel) + '</th>' + sourceCountHeader + '</tr></thead><tbody>' + body + '<tr><th>Hasil keseluruhan</th><th class="number">' + formatMetric(overall, operation) + '</th>' + totalSourceCount + "</tr></tbody></table></div>";
   }
   function renderRaw(rows) {
     const columns = Array.from(document.querySelectorAll("#columnChecks input:checked")).map(function (input) { return input.value; });
