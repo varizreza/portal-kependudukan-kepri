@@ -47,3 +47,13 @@ Workflow ada di `.github/workflows/pages.yml`.
 ## Deployment
 
 GitHub Pages deployment uses the GitHub Actions workflow in `.github/workflows/pages.yml`.
+
+
+## Integrasi Google Apps Script v2
+
+Template backend yang aman disiapkan di folder `apps-script/`:
+- `Code.gs`: skema asli spreadsheet, data agregat publik, sesi admin, CRUD, dan bulk import.
+- `Bridge.html`: bridge iframe dengan pemeriksaan origin.
+- `README.md`: langkah setup dan deploy project Apps Script terpisah.
+
+Backend ini belum dipasang ke project produksi. Jangan menimpa Apps Script lama sampai project uji berhasil terhubung dari menu Pengaturan PWA. Kredensial dan Spreadsheet ID wajib berada di Script Properties, bukan di repository.
