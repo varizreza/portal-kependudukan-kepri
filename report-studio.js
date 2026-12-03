@@ -88,7 +88,7 @@
     const file = $("fileInput").files && $("fileInput").files[0];
     if (!file) return;
     state.rows = []; state.headers = []; state.reportRows = []; state.reportHeaders = [];
-    if (file.size > 20 * 1024 * 1024) throw new Error("Ukuran file melebihi 20 MB.");
+    if (file.size > 20 * 1024 * 1024) { $("fileError").textContent = "Ukuran file melebihi 20 MB."; return; }
     state.file = file;
     const extension = file.name.split(".").pop().toLowerCase();
     try {
@@ -99,7 +99,7 @@
         if (!window.XLSX) throw new Error("Library Excel belum tersedia. Periksa koneksi internet, lalu muat ulang halaman.");
         state.workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
         readSelectedSheet();
-      }
+      } else throw new Error("Format file tidak didukung. Gunakan CSV, XLS, atau XLSX.");
     } catch (error) {
       state.rows = [];
       state.headers = [];
@@ -218,8 +218,13 @@
       const validCount = groups.reduce(function (sum, item) { return sum + item.nilaiValid; }, 0);
       const weightedSum = groups.reduce(function (sum, item) { return sum + item.nilai * item.nilaiValid; }, 0);
       overall = validCount ? weightedSum / validCount : 0;
-    } else if (operation === "min") overall = groups.reduce(function (value, item) { return Math.min(value, item.nilai); }, Infinity);
-    else if (operation === "max") overall = groups.reduce(function (value, item) { return Math.max(value, item.nilai); }, -Infinity);
+    } else if (operation === "min") {
+      const valid = groups.filter(function (item) { return item.nilaiValid > 0; });
+      overall = valid.length ? valid.reduce(function (value, item) { return Math.min(value, item.nilai); }, Infinity) : 0;
+    } else if (operation === "max") {
+      const valid = groups.filter(function (item) { return item.nilaiValid > 0; });
+      overall = valid.length ? valid.reduce(function (value, item) { return Math.max(value, item.nilai); }, -Infinity) : 0;
+    }
     const metricLabel = operation === "count" ? "Jumlah Baris" : method + " " + metric;
     state.reportRows = groups.map(function (item) {
       const obj = {};
