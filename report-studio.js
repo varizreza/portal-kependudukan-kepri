@@ -1710,7 +1710,7 @@
       }
       const totalValue = groups.reduce(function (sum, item) { return sum + item.nilai; }, 0);
       const summary = $("includeSummary").checked
-        ? '<div class="summary-grid"><div class="summary-item"><small>Baris sumber</small><b>' + nf.format(state.rows.length) + '</b></div><div class="summary-item"><small>Baris setelah filter</small><b>' + nf.format(filtered.length) + '</b></div><div class="summary-item"><small>Jumlah kelompok</small><b>' + nf.format(groups.length || 1) + "</b></div></div>"
+        ? '<div class="summary-grid"><div class="summary-item"><small>Baris sumber</small><b>' + nf.format(state.rows.length) + '</b></div><div class="summary-item"><small>Baris setelah filter</small><b>' + nf.format(filtered.length) + '</b></div><div class="summary-item"><small>Jumlah kelompok</small><b>' + nf.format(state.reportHierarchy && ["Kecamatan", "Desa/Kelurahan"].includes(state.reportHierarchy.level) ? filtered.length : (groups.length || 1)) + "</b></div></div>"
         : "";
       const logo = state.logo ? '<img class="report-logo" src="' + state.logo + '" alt="Logo instansi">' : "";
       const source = $("sourceNote").value.trim() || ("Sumber " + (state.importFiles && state.importFiles.length ? state.importFiles.length + " file kabupaten/kota" : state.file.name));
