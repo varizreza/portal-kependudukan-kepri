@@ -33,7 +33,11 @@
     const settings = $("portalSettingsStatus");
     if (settings) settings.textContent = connected ? "URL tersimpan" : "Belum dikonfigurasi";
   }
+  function setFullscreenMode(active) {
+    document.body.classList.toggle("portal-fullscreen", !!active);
+  }
   function showConnectionForm(message) {
+    setFullscreenMode(false);
     if ($("portalSetupPanel")) $("portalSetupPanel").hidden = false;
     if ($("portalFramePanel")) $("portalFramePanel").hidden = true;
     if ($("portalConnectError")) $("portalConnectError").textContent = message || "";
@@ -42,6 +46,7 @@
   function openPortal(url) {
     activeUrl = url;
     saveUrl(url);
+    setFullscreenMode(true);
     const frame = $("portalAppFrame");
     const panel = $("portalFramePanel");
     const form = $("portalSetupPanel");
@@ -53,6 +58,14 @@
     frame.src = url;
   }
   function init() {
+    // Navigasi utama berpindah antara Portal Utama dan Report Studio.
+    document.addEventListener("click", function (event) {
+      const nav = event.target.closest("[data-page], [data-open]");
+      if (!nav) return;
+      const target = nav.dataset.page || nav.dataset.open;
+      if (target === "dashboard" && activeUrl) setFullscreenMode(true);
+      else if (target && target !== "dashboard") setFullscreenMode(false);
+    });
     const form = $("portalConnectForm");
     const saved = readSavedUrl();
     if ($("portalAppUrl")) $("portalAppUrl").value = saved;
