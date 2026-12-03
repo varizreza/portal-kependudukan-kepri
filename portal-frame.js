@@ -9,6 +9,8 @@
   let activeUrl = "";
   let currentPage = "dashboard";
   let reportStudioPromise = null;
+  let adminSourceContext = null;
+  const ADMIN_SOURCE_SESSION_KEY = "portal_kepri_admin_source_session_v1";
 
   function showShellMessage(message) {
     const node = $("toast");
@@ -120,12 +122,15 @@
     }
   }
 
-  function openReportStudioFromAdmin() {
-    // Report Studio bekerja lokal di browser; tidak mensyaratkan iframe Apps Script aktif.
+  function openReportStudioFromAdmin(context) {
+    if (context) adminSourceContext = context;
     showShellMessage("Membuka Report Studio...");
     return ensureReportStudioLoaded()
       .then(function () {
         activatePage("reports");
+        if (adminSourceContext && window.PortalReport && typeof window.PortalReport.connectAdminSource === "function") {
+          return window.PortalReport.connectAdminSource(adminSourceContext).then(function () { return true; });
+        }
         return true;
       })
       .catch(function (error) {
@@ -264,23 +269,45 @@
       openInitialSetup("");
     }
 
-    // Deep link dipakai oleh tombol Admin Apps Script sebagai fallback
-    // ketika komunikasi postMessage terhalang frame perantara Google.
+    // Deep link dari Admin membawa sesi baca-saja sementara, bukan file Excel atau token login admin.
     let requestedTool = "";
     try {
       const params = new URLSearchParams(window.location.search);
       requestedTool = params.get("pwaTool") || "";
-      if (requestedTool) {
-        params.delete("pwaTool");
+      const apiUrl = params.get("adminApi") || "";
+      const sessionKey = params.get("adminSession") || "";
+      const rawMeta = params.get("adminMeta") || "";
+
+      if (apiUrl && sessionKey) {
+        const safeApiUrl = validateAppsScriptUrl(apiUrl);
+        const meta = rawMeta ? JSON.parse(rawMeta) : {};
+        adminSourceContext = {
+          apiUrl: safeApiUrl,
+          sessionKey: sessionKey,
+          meta: meta,
+          expiresAt: Date.now() + (Number(meta.expiresIn) || 1800) * 1000
+        };
+        try { sessionStorage.setItem(ADMIN_SOURCE_SESSION_KEY, JSON.stringify(adminSourceContext)); } catch (error) {}
+      } else {
+        try {
+          const stored = JSON.parse(sessionStorage.getItem(ADMIN_SOURCE_SESSION_KEY) || "null");
+          if (stored && Number(stored.expiresAt || 0) > Date.now()) adminSourceContext = stored;
+          else sessionStorage.removeItem(ADMIN_SOURCE_SESSION_KEY);
+        } catch (error) {}
+      }
+
+      ["pwaTool", "adminApi", "adminSession", "adminMeta"].forEach(function (key) { params.delete(key); });
+      if (requestedTool || apiUrl || sessionKey) {
         const query = params.toString();
         const cleanUrl = window.location.pathname + (query ? "?" + query : "") + window.location.hash;
         window.history.replaceState({}, document.title, cleanUrl);
       }
     } catch (error) {
       requestedTool = "";
+      adminSourceContext = null;
     }
 
-    if (requestedTool === "reports") openReportStudioFromAdmin();
+    if (requestedTool === "reports") openReportStudioFromAdmin(adminSourceContext);
     else if (requestedTool === "settings") openSettingsFromAdmin();
   }
 
