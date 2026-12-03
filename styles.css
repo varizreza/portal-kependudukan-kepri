@@ -81,3 +81,25 @@
   .document-layout-text{line-height:1.25}
   .document-layout-image img{max-height:16mm}
 }
+
+
+/* Natural-language report request */
+.natural-query-panel{display:grid;gap:12px;border-color:#cfe2e5;background:linear-gradient(135deg,#fbfefe,#f4faf9)}
+.natural-query-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.natural-query-kicker{font-size:8px;letter-spacing:.13em;font-weight:800;color:#278b85}
+.natural-query-heading h2{font-size:14px;margin:4px 0;color:#254b5b}
+.natural-query-heading p{font-size:10px;line-height:1.55;color:#748a94;margin:0;max-width:720px}
+.natural-query-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#e3f2ef;color:#267f79;display:grid;place-items:center;font-size:24px}
+.natural-query-input-label{font-size:10px;font-weight:700;color:#355462}
+.natural-query-panel textarea{width:100%;min-height:65px;resize:vertical;border:1px solid #cddfe2;border-radius:9px;padding:11px 12px;background:#fff;color:#294c5a;font:inherit;font-size:11px;line-height:1.5;outline:none}
+.natural-query-panel textarea:focus{border-color:#4d9c96;box-shadow:0 0 0 3px #4d9c961c}
+.natural-query-examples{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.natural-query-examples>span{font-size:9px;color:#8798a0}
+.query-example{border:1px solid #dce9e9;border-radius:999px;background:#fff;color:#47736f;padding:5px 9px;font-size:8px;cursor:pointer}
+.query-example:hover{border-color:#8dbbb5;background:#f4faf9}
+.natural-query-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.natural-query-actions .btn{white-space:nowrap}
+#naturalQueryStatus{font-size:9px;color:#7b8d96;line-height:1.5}
+#naturalQueryStatus.success{color:#25816f}
+#naturalQueryStatus.error{color:#b54b43;background:#fff2f0;border:1px solid #f4d5d1;padding:7px 9px;border-radius:7px}
+@media(max-width:680px){.natural-query-heading{gap:8px}.natural-query-actions{align-items:stretch;flex-direction:column}.natural-query-actions .btn{width:100%}.natural-query-examples{align-items:flex-start}}
