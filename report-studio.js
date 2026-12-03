@@ -495,6 +495,10 @@
     $("fileError").textContent = "";
     try {
       if (!state.rows.length) throw new Error("Unggah file sumber terlebih dahulu.");
+      const selectedLevel = $("levelFilter") ? $("levelFilter").value : "semua";
+      if ($("reportMode").value === "aggregate" && selectedLevel === "semua" && $("aggregation").value !== "count") {
+        throw new Error("Pilih satu tingkat wilayah (Kabupaten/Kota, Kecamatan, atau Desa/Kelurahan) agar angka tidak terhitung ganda. Gunakan mode tabel data jika ingin melihat semua tingkat.");
+      }
       const filtered = filterRows(state.rows);
       if (!filtered.length) throw new Error("Tidak ada baris yang sesuai dengan filter.");
       const title = $("reportTitle").value.trim() || "LAPORAN DATA KEPENDUDUKAN";
@@ -613,7 +617,15 @@
     injectControls();
     $("fileInput").addEventListener("change", loadSelectedFile);
     $("sheetSelect").addEventListener("change", function () { try { readSelectedSheet(); } catch (e) { $("fileError").textContent = e.message; } });
-    if ($("levelFilter")) $("levelFilter").addEventListener("change", function () { $("previewPanel").hidden = true; });
+    if ($("levelFilter")) $("levelFilter").addEventListener("change", function () {
+      const level = $("levelFilter").value;
+      if (level !== "Kabupaten/Kota" && $("groupBy").value === "Kabupaten/Kota (Sumber)" && state.headers.includes("Wilayah Lengkap")) {
+        $("groupBy").value = "Wilayah Lengkap";
+      } else if (level === "Kabupaten/Kota" && $("groupBy").value === "Wilayah Lengkap" && state.headers.includes("Kabupaten/Kota (Sumber)")) {
+        $("groupBy").value = "Kabupaten/Kota (Sumber)";
+      }
+      $("previewPanel").hidden = true;
+    });
     $("applyHeader").addEventListener("click", function () {
       setTimeout(function () {
         try {
