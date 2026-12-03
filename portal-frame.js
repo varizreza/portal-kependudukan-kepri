@@ -8,6 +8,39 @@
 
   let activeUrl = "";
   let currentPage = "dashboard";
+  let reportStudioPromise = null;
+
+  function showShellMessage(message) {
+    const node = $("toast");
+    if (!node) return;
+    node.textContent = message;
+    node.classList.add("show");
+    window.setTimeout(function () { node.classList.remove("show"); }, 3200);
+  }
+
+  function ensureReportStudioLoaded() {
+    if (window.PortalReport) return Promise.resolve(true);
+    if (reportStudioPromise) return reportStudioPromise;
+
+    reportStudioPromise = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = new URL("./report-studio.js", document.baseURI).toString();
+      script.async = true;
+      script.onload = function () {
+        if (window.PortalReport) resolve(true);
+        else reject(new Error("Modul Report Studio tidak berhasil diinisialisasi."));
+      };
+      script.onerror = function () {
+        reject(new Error("Modul Report Studio gagal dimuat. Periksa koneksi lalu coba lagi."));
+      };
+      document.head.appendChild(script);
+    }).catch(function (error) {
+      reportStudioPromise = null;
+      throw error;
+    });
+
+    return reportStudioPromise;
+  }
 
   function safeStorageGet() {
     try { return localStorage.getItem(STORAGE_KEY) || ""; }
@@ -76,7 +109,9 @@
   }
   function openReportStudioFromAdmin() {
     if (!activeUrl) return;
-    activatePage("reports");
+    ensureReportStudioLoaded()
+      .then(function () { activatePage("reports"); })
+      .catch(function (error) { showShellMessage(error.message || "Report Studio gagal dibuka."); });
   }
   function returnToPortal() {
     if (!activeUrl) return openInitialSetup("");
