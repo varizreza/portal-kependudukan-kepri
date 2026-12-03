@@ -1,5 +1,5 @@
 const CACHE_NAME = "portal-kepri-shell-v2";
-const APP_FILES = ["./", "./index.html", "./styles.css", "./enhancements.css", "./app.js", "./data-schema.js", "./modules.js", "./report-studio.js", "./manifest.webmanifest", "./icon.svg"];
+const APP_FILES = ["./", "./index.html", "./styles.css", "./enhancements.css", "./app.js", "./data-schema.js", "./modules.js", "./report-studio.js", "./bridge-client.js", "./bridge.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE_NAME).then(function (cache) { return cache.addAll(APP_FILES); }).then(function () { return self.skipWaiting(); }));
