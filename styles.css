@@ -103,3 +103,10 @@
 #naturalQueryStatus.success{color:#25816f}
 #naturalQueryStatus.error{color:#b54b43;background:#fff2f0;border:1px solid #f4d5d1;padding:7px 9px;border-radius:7px}
 @media(max-width:680px){.natural-query-heading{gap:8px}.natural-query-actions{align-items:stretch;flex-direction:column}.natural-query-actions .btn{width:100%}.natural-query-examples{align-items:flex-start}}
+
+.hierarchical-result-table .hierarchy-region-row th{background:#dcebea!important;color:#234a59!important;font-weight:800;text-transform:uppercase;letter-spacing:.035em;text-align:left;padding:9px 10px!important;border-top:2px solid #b7d1d2}
+.hierarchical-result-table .hierarchy-district-row th{background:#eef4f3!important;color:#315c64!important;font-weight:700;text-align:left;padding:7px 10px 7px 22px!important}
+.hierarchical-result-table .hierarchy-number{width:42px;text-align:center;color:#70848d}
+.hierarchical-result-table .hierarchy-subtotal-row th{background:#f4f7f7!important;color:#385a65!important;font-weight:700;border-top:1px solid #ccd9dc}
+.hierarchical-result-table .hierarchy-region-subtotal-row th{background:#edf3f2!important;color:#254d5b!important;font-weight:800;border-top:1px solid #b8ced1}
+.hierarchical-result-table .hierarchy-grand-total-row th{background:#dcebea!important;color:#193f4d!important;font-weight:900;border-top:2px solid #87aeb1}
