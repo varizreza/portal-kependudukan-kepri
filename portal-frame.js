@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "portal_kepri_apps_script_webapp_url_v1";
+  const DEFAULT_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzNbh8otJTSM05zTo3HClUKLtLvIndmAHZAnKhIl4WUYTeP_YGjf6agvQl2eFV7_2DK/exec";
   const MESSAGE_CHANNEL = "PORTAL_KEPRI_PWA";
   const PWA_ORIGIN = "https://varizreza.github.io";
   const $ = function (id) { return document.getElementById(id); };
@@ -113,9 +114,9 @@
   function recoverActiveUrl() {
     if (activeUrl) return true;
     const saved = safeStorageGet();
-    if (!saved) return false;
     try {
-      activeUrl = validateAppsScriptUrl(saved);
+      activeUrl = validateAppsScriptUrl(saved || DEFAULT_APPS_SCRIPT_URL);
+      if (!saved) safeStorageSet(activeUrl);
       return true;
     } catch (error) {
       return false;
@@ -260,14 +261,17 @@
     window.addEventListener("message", onAppsScriptMessage);
 
     const saved = safeStorageGet();
-    if (saved) {
-      try { renderPortal(validateAppsScriptUrl(saved)); }
-      catch (error) {
-        try { localStorage.removeItem(STORAGE_KEY); } catch (ignore) {}
-        openInitialSetup(error.message);
+    try {
+      // Device/browser baru otomatis memakai URL Apps Script bawaan.
+      // URL lokal yang pernah diubah lewat Pengaturan tetap dihormati.
+      renderPortal(validateAppsScriptUrl(saved || DEFAULT_APPS_SCRIPT_URL));
+    } catch (error) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (ignore) {}
+      try {
+        renderPortal(validateAppsScriptUrl(DEFAULT_APPS_SCRIPT_URL));
+      } catch (defaultError) {
+        openInitialSetup(defaultError.message || error.message);
       }
-    } else {
-      openInitialSetup("");
     }
 
     // Deep link dari Admin membawa sesi baca-saja sementara, bukan file Excel atau token login admin.
