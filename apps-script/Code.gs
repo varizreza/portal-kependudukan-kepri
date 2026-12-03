@@ -73,9 +73,11 @@ const PORTAL_SCHEMA = {
 
 function doGet(e) {
   const useBridge = e && e.parameter && e.parameter.bridge === "1";
-  const fileName = useBridge ? "Bridge" : "Index";
-  return HtmlService.createHtmlOutputFromFile(fileName)
-    .setTitle(useBridge ? "Portal Kependudukan Bridge" : "Portal Data Kependudukan Kepri")
+  const output = useBridge
+    ? HtmlService.createHtmlOutputFromFile("Bridge")
+    : HtmlService.createHtmlOutput("<!doctype html><html lang='id'><meta charset='utf-8'><body style='font:14px Arial,sans-serif;padding:24px;color:#234'>Portal Kependudukan Kepri backend aktif. Endpoint bridge digunakan oleh PWA.</body></html>");
+  return output
+    .setTitle("Portal Kependudukan Kepri Backend")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
