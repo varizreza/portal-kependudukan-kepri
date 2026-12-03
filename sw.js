@@ -1,4 +1,4 @@
-const CACHE_NAME = "portal-kepri-shell-v8";
+const CACHE_NAME = "portal-kepri-shell-v9";
 const APP_FILES = [
   "./", "./index.html", "./styles.css", "./enhancements.css", "./portal-frame.css",
   "./app.js", "./report-studio.js", "./portal-frame.js", "./manifest.webmanifest", "./icon.svg"
