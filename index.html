@@ -18,28 +18,7 @@
 </head>
 <body>
   <div class="layout">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#dashboard">
-        <span class="brand-symbol">PK</span>
-        <span><b>PORTAL KEPENDUDUKAN</b><small>PROVINSI KEPULAUAN RIAU</small></span>
-      </a>
-      <p class="nav-label">MENU UTAMA</p>
-      <nav>
-        <button class="nav-link active" data-page="dashboard"><span>▦</span>Portal Utama</button>
-        <button class="nav-link" data-page="reports"><span>▤</span>Pengolahan Data</button>
-      </nav>
-      <p class="nav-label nav-label-lower">SISTEM</p>
-      <nav><button class="nav-link" data-page="settings"><span>⚙</span>Pengaturan</button></nav>
-      <div class="sidebar-bottom"><span class="online-dot"></span> Mode pengembangan<small>Portal Kependudukan Kepri<br>Versi frontend 0.1.0</small></div>
-    </aside>
-
     <div class="main">
-      <header class="topbar">
-        <button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button>
-        <div class="crumb">Portal <span>/</span> <b id="crumbTitle">Dashboard</b></div>
-        <div class="top-actions"><span class="dev-status"><i></i>Pengembangan</span><button id="installBtn" class="btn btn-outline" hidden>＋ Instal aplikasi</button></div>
-      </header>
-
       <main class="content">
                 <section class="page active" id="page-dashboard">
           <div class="page-heading">
@@ -64,20 +43,12 @@
                 <button class="btn btn-primary" type="submit" id="portalConnectButton">Simpan & buka portal →</button>
                 <a class="btn btn-outline" href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Buka Apps Script</a>
               </div>
-              <p class="portal-connect-help">URL disimpan hanya pada browser/perangkat ini. Password administrator tidak disimpan oleh PWA.</p>
+              <p class="portal-connect-help">URL disimpan pada perangkat ini. Untuk mengganti URL setelah portal berjalan, buka menu Admin di dalam aplikasi dan lakukan login terlebih dahulu.</p>
               <p class="portal-connect-error" id="portalConnectError" role="alert"></p>
             </form>
           </section>
 
           <section class="portal-frame-panel" id="portalFramePanel" hidden>
-            <div class="portal-frame-toolbar">
-              <div class="portal-frame-state"><span class="portal-state-dot"></span><span id="portalFrameStatus">Membuka aplikasi sumber…</span></div>
-              <div class="portal-frame-actions">
-                <button class="btn btn-outline btn-small" id="portalReloadButton" type="button">↻ Muat ulang</button>
-                <button class="btn btn-outline btn-small" id="portalOpenNewTab" type="button">Buka tab baru ↗</button>
-                <button class="btn btn-ghost btn-small" id="portalChangeUrl" type="button">Ganti URL</button>
-              </div>
-            </div>
             <iframe id="portalAppFrame" title="Portal Data Kependudukan Kepri" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
           </section>
 
@@ -88,7 +59,7 @@
         </section>
 
         <section class="page" id="page-reports">
-          <div class="page-heading"><div><div class="eyebrow">DATA WORKSPACE</div><h1>Pengolahan Data & Laporan</h1><p>Ubah file mentah menjadi tabel dan laporan siap disajikan.</p></div><span class="pill pill-success">Diproses lokal di perangkat</span></div>
+          <div class="page-heading"><div><div class="eyebrow">DATA WORKSPACE</div><h1>Pengolahan Data & Laporan</h1><p>Ubah file mentah menjadi tabel dan laporan siap disajikan.</p></div><div class="report-heading-actions"><span class="pill pill-success">Diproses lokal di perangkat</span><button class="btn btn-outline" id="reportBackToPortal" type="button">← Kembali ke Portal</button></div></div>
           <div class="notice notice-success"><b>✓</b><div><strong>Privasi file</strong><p>File yang dipilih diproses di browser. File tidak dikirim ke GitHub atau server. Gunakan data yang telah disamarkan untuk pengujian.</p></div></div>
           <div class="work-grid">
             <div class="work-main">
@@ -127,16 +98,26 @@
         </section>
 
         <section class="page" id="page-settings">
-          <div class="page-heading"><div><div class="eyebrow">KONFIGURASI</div><h1>Pengaturan aplikasi</h1><p>Informasi versi dan kesiapan integrasi.</p></div></div>
-          <div class="settings-grid">
-            <section class="panel"><span class="setting-icon">▣</span><h2>Identitas aplikasi</h2><p>Portal Kependudukan Provinsi Kepulauan Riau</p><div class="setting-row"><span>Versi frontend</span><b>0.1.0</b></div><div class="setting-row"><span>Status service worker</span><b id="swStatus">Memeriksa…</b></div></section>
-            <section class="panel"><span class="setting-icon">⇄</span><h2>Aplikasi sumber</h2><p>Portal utama berjalan pada Google Apps Script di dalam bingkai aplikasi. Pengaturan URL tersedia pada halaman Portal Utama.</p><div class="setting-row"><span>Status URL</span><b id="portalSettingsStatus">Belum dikonfigurasi</b></div><div class="setting-row"><span>Mode integrasi</span><b>Apps Script dalam iframe</b></div><div class="setting-row"><span>Data Report Studio</span><b>Lokal di browser</b></div><button class="btn btn-outline" type="button" data-open="dashboard">Buka pengaturan portal →</button></section>
-            <section class="panel"><span class="setting-icon">⬡</span><h2>Privasi & keamanan</h2><p>Jangan menyimpan kredensial atau data pribadi di source code frontend.</p><div class="setting-row"><span>File Report Generator</span><b>Lokal di browser</b></div><div class="setting-row"><span>Database produksi</span><b>Belum diakses</b></div></section>
+          <div class="page-heading">
+            <div><div class="eyebrow">PENGATURAN PWA</div><h1>Pengaturan Portal</h1><p>Bagian ini hanya dibuka melalui menu Admin setelah administrator berhasil login.</p></div>
+            <button class="btn btn-outline" id="settingsBackToPortal" type="button">← Kembali ke Portal</button>
           </div>
+          <section class="panel portal-connect-panel settings-connect-panel">
+            <div class="portal-connect-icon">⚙</div>
+            <div class="portal-connect-copy"><h2>Alamat aplikasi sumber</h2><p>Ubah alamat Web App Apps Script. Perubahan hanya memengaruhi perangkat/browser ini.</p></div>
+            <form id="pwaSettingsForm">
+              <label for="pwaSettingsUrl">URL Web App Apps Script</label>
+              <input id="pwaSettingsUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="url" required>
+              <div class="portal-connect-actions">
+                <button class="btn btn-primary" type="submit" id="pwaSettingsSave">Simpan dan buka aplikasi →</button>
+                <button class="btn btn-outline" type="button" id="pwaSettingsCancel">Batal</button>
+              </div>
+              <p class="portal-connect-error" id="pwaSettingsError" role="alert"></p>
+            </form>
+          </section>
         </section>
-      </main>
-      <footer>© <span id="yearNow"></span> Portal Kependudukan Provinsi Kepulauan Riau <span>Data resmi mengikuti sumber dan periode yang ditetapkan.</span></footer>
-    </div>
+        </main>
+      </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
