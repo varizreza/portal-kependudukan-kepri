@@ -4,6 +4,34 @@
   const state = { rows: [], headers: [], file: null, workbook: null, reportRows: [], reportHeaders: [], logo: "" };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
+  let xlsxLoaderPromise = null;
+  const XLSX_CDN_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+
+  function ensureXlsxLoaded() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (xlsxLoaderPromise) return xlsxLoaderPromise;
+
+    xlsxLoaderPromise = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = XLSX_CDN_URL;
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.onload = function () {
+        if (window.XLSX) resolve(window.XLSX);
+        else {
+          xlsxLoaderPromise = null;
+          reject(new Error("Library Excel gagal diinisialisasi."));
+        }
+      };
+      script.onerror = function () {
+        xlsxLoaderPromise = null;
+        reject(new Error("Library Excel tidak dapat dimuat. Periksa koneksi internet lalu coba lagi."));
+      };
+      document.head.appendChild(script);
+    });
+
+    return xlsxLoaderPromise;
+  }
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -102,8 +130,8 @@
         state.workbook = null;
         setMatrix(parseDelimited(await file.text()));
       } else if (extension === "xlsx" || extension === "xls") {
-        if (!window.XLSX) throw new Error("Library Excel belum tersedia. Periksa koneksi internet, lalu muat ulang halaman.");
-        state.workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+        const XLSXLib = await ensureXlsxLoaded();
+        state.workbook = XLSXLib.read(await file.arrayBuffer(), { type: "array", cellDates: true });
         readSelectedSheet();
       } else throw new Error("Format file tidak didukung. Gunakan CSV, XLS, atau XLSX.");
     } catch (error) {
@@ -117,7 +145,7 @@
     const sheetName = $("sheetSelect").value || state.workbook.SheetNames[0];
     const sheet = state.workbook.Sheets[sheetName];
     if (!sheet) throw new Error("Sheet yang dipilih tidak ditemukan.");
-    setMatrix(XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false, blankrows: false }));
+    setMatrix(window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false, blankrows: false }));
   }
   function updateFilterColumns() {
     const options = '<option value="">Semua data / tanpa filter</option>' + state.headers.map(function (header) {
@@ -356,26 +384,34 @@
     const orientation = $("orientation").value || "landscape";
     style.textContent = "@media print{@page{size:" + size + " " + orientation + ";margin:12mm}}";
   }
-  function exportExcel() {
+  async function exportExcel() {
     if (!state.reportRows.length) { notify("Buat pratinjau laporan terlebih dahulu."); return; }
     const rows = state.reportRows;
     const fileBase = ($("reportTitle").value.trim() || "laporan-kependudukan").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-    if (window.XLSX) {
-      const workbook = XLSX.utils.book_new();
-      const sheet = XLSX.utils.json_to_sheet(rows, { header: state.reportHeaders });
-      XLSX.utils.book_append_sheet(workbook, sheet, "Laporan");
-      XLSX.writeFile(workbook, fileBase + ".xlsx");
-    } else {
-      const lines = [state.reportHeaders].concat(rows.map(function (row) { return state.reportHeaders.map(function (h) { return row[h] == null ? "" : row[h]; }); }));
+
+    try {
+      const XLSXLib = await ensureXlsxLoaded();
+      const workbook = XLSXLib.utils.book_new();
+      const sheet = XLSXLib.utils.json_to_sheet(rows, { header: state.reportHeaders });
+      XLSXLib.utils.book_append_sheet(workbook, sheet, "Laporan");
+      XLSXLib.writeFile(workbook, fileBase + ".xlsx");
+      notify("File Excel berhasil dibuat.");
+      return;
+    } catch (error) {
+      const lines = [state.reportHeaders].concat(rows.map(function (row) {
+        return state.reportHeaders.map(function (h) { return row[h] == null ? "" : row[h]; });
+      }));
       const csv = lines.map(function (line) {
         return line.map(function (value) { return '"' + String(value).replace(/"/g,'""') + '"'; }).join(";");
-      }).join("\r\n");
-      const blob = new Blob(["\uFEFF" + csv], {type:"text/csv;charset=utf-8"});
+      }).join("\\r\\n");
+      const blob = new Blob(["\\uFEFF" + csv], {type:"text/csv;charset=utf-8"});
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(blob);
+      link.href = objectUrl;
       link.download = fileBase + ".csv";
       link.click();
-      URL.revokeObjectURL(link.href);
+      window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
+      notify("Library Excel tidak tersedia; hasil disimpan sebagai CSV.");
     }
   }
   function readLogo(file) {
