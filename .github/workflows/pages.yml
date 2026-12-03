@@ -21,7 +21,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: |
+          for file in app.js data-schema.js modules.js report-studio.js; do
+            node --check "$file"
+          done
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload static files
