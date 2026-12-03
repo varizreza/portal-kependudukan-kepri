@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "", adminSource: null, adminSourcePending: null };
+  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "", adminSource: null, adminSourcePending: null, layout: { header: [], footer: [] } };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
   let xlsxLoaderPromise = null;
@@ -1059,6 +1059,22 @@
       '<label class="advanced-wide">Logo instansi (opsional)<input id="logoInput" type="file" accept="image/png,image/jpeg"></label>' +
       '</div>';
     formGrid.insertAdjacentElement("afterend", controls);
+
+    const layoutEditor = document.createElement("section");
+    layoutEditor.id = "reportLayoutEditor";
+    layoutEditor.className = "panel report-layout-editor";
+    layoutEditor.innerHTML =
+      '<div class="layout-editor-heading"><div><h3>Editor Header & Footer</h3><p>Susun bagian atas dan bawah laporan per baris. Setiap baris dapat berupa tulisan atau gambar.</p></div><span id="layoutSaveStatus" class="layout-save-status">Tersimpan otomatis di browser ini.</span></div>' +
+      '<div class="layout-editor-columns">' +
+      '<section class="layout-editor-section"><div class="layout-section-heading"><div><b>Header laporan</b><small>Identitas instansi, logo, alamat, atau judul tambahan</small></div><button type="button" class="btn btn-ghost btn-small" data-layout-reset="header">Kosongkan</button></div>' +
+      '<div id="headerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:image">＋ Baris gambar</button></div></section>' +
+      '<section class="layout-editor-section"><div class="layout-section-heading"><div><b>Footer laporan</b><small>Catatan, sumber, tanggal, atau blok tanda tangan</small></div><button type="button" class="btn btn-ghost btn-small" data-layout-reset="footer">Kosongkan</button></div>' +
+      '<div id="footerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:image">＋ Baris gambar</button></div></section>' +
+      '</div><p class="layout-storage-note">Pengaturan disimpan otomatis di browser/perangkat ini. Maksimal 12 baris per bagian dan gambar 250 KB per baris. Saat PDF dicetak, header/footer akan diulang pada setiap halaman.</p>';
+    controls.insertAdjacentElement("afterend", layoutEditor);
+    loadReportLayout();
+    renderReportLayoutEditor();
+
     const print = $("printBtn");
     if (print && ! $("exportExcelBtn")) print.insertAdjacentHTML("afterend", '<button type="button" class="btn btn-outline" id="exportExcelBtn">Ekspor Excel ↓</button>');
   }
@@ -1222,8 +1238,10 @@
       const source = $("sourceNote").value.trim() || ("Sumber " + (state.importFiles && state.importFiles.length ? state.importFiles.length + " file kabupaten/kota" : state.file.name));
       const color = $("headerColor").value || "#dcebea";
       $("reportOutput").innerHTML = '<article class="document" style="--report-header:' + esc(color) + '">' +
+        '<div class="document-custom-header">' + renderLayoutRows("header") + '</div>' +
         '<div class="document-heading">' + logo + '<div><div class="organization">' + esc(organization) + '</div><h2>' + esc(title) + '</h2><p class="subtitle">' + esc(period) + '</p></div></div>' +
         summary + table + chart +
+        '<div class="document-custom-footer">' + renderLayoutRows("footer") + '</div>' +
         '<div class="document-foot"><span>' + esc(source) + '</span><span>Dicetak ' + esc(new Date().toLocaleDateString("id-ID")) + '</span></div></article>';
       $("previewMeta").textContent = nf.format(filtered.length) + " baris hasil filter · " + state.file.name + ($("levelFilter") && $("levelFilter").value !== "semua" ? " · tingkat " + $("levelFilter").value : "");
       $("previewPanel").hidden = false;
@@ -1234,6 +1252,195 @@
       $("fileError").textContent = error.message || "Laporan gagal dibuat.";
     }
   }
+
+  const REPORT_LAYOUT_KEY = "portal_kepri_report_layout_v1";
+  function loadReportLayout() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(REPORT_LAYOUT_KEY) || "{}");
+      ["header", "footer"].forEach(function (section) {
+        const source = Array.isArray(saved[section]) ? saved[section] : [];
+        state.layout[section] = source.slice(0, 12).map(function (item) {
+          const type = item && item.type === "image" ? "image" : "text";
+          const src = String(item && item.src || "");
+          return {
+            type: type,
+            text: String(item && item.text || "").slice(0, 3000),
+            src: type === "image" && /^data:image\/(png|jpeg|webp);base64,/i.test(src) ? src : "",
+            align: ["left", "center", "right"].includes(item && item.align) ? item.align : "left",
+            fontSize: Math.max(8, Math.min(36, Number(item && item.fontSize) || 11)),
+            bold: item ? item.bold !== false : true,
+            width: Math.max(10, Math.min(100, Number(item && item.width) || 30))
+          };
+        });
+      });
+    } catch (error) {
+      state.layout = { header: [], footer: [] };
+    }
+  }
+
+  function saveReportLayout() {
+    try {
+      localStorage.setItem(REPORT_LAYOUT_KEY, JSON.stringify(state.layout));
+      const status = $("layoutSaveStatus");
+      if (status) status.textContent = "Tersimpan otomatis pada browser/perangkat ini.";
+    } catch (error) {
+      const status = $("layoutSaveStatus");
+      if (status) status.textContent = "Penyimpanan penuh. Kurangi ukuran atau jumlah gambar.";
+    }
+  }
+
+  function renderLayoutEditorSection(section) {
+    const host = $(section === "header" ? "headerLayoutRows" : "footerLayoutRows");
+    if (!host) return;
+    const rows = state.layout[section] || [];
+    if (!rows.length) {
+      host.innerHTML = '<div class="layout-empty">Belum ada baris. Tambahkan baris teks atau gambar.</div>';
+      return;
+    }
+
+    host.innerHTML = rows.map(function (row, index) {
+      const align = '<option value="left" ' + (row.align === "left" ? "selected" : "") + '>Kiri</option>' +
+        '<option value="center" ' + (row.align === "center" ? "selected" : "") + '>Tengah</option>' +
+        '<option value="right" ' + (row.align === "right" ? "selected" : "") + '>Kanan</option>';
+      let fields;
+      if (row.type === "image") {
+        fields = '<div class="layout-fields">' +
+          '<label class="layout-wide">Gambar (PNG/JPG/WebP · maks. 250 KB)' +
+          '<input type="file" accept="image/png,image/jpeg,image/webp" data-layout-image="' + section + '" data-row-index="' + index + '"></label>' +
+          '<label>Lebar (%)<input type="number" min="10" max="100" value="' + row.width + '" data-layout-field="width" data-layout-section="' + section + '" data-row-index="' + index + '"></label>' +
+          '<label>Perataan<select data-layout-field="align" data-layout-section="' + section + '" data-row-index="' + index + '">' + align + '</select></label></div>' +
+          (row.src ? '<div class="layout-image-preview"><img src="' + row.src + '" alt="Pratinjau gambar"></div>' : '<small class="layout-empty-image">Belum ada gambar dipilih.</small>');
+      } else {
+        fields = '<div class="layout-fields">' +
+          '<label class="layout-wide">Tulisan<textarea rows="2" maxlength="3000" placeholder="Isi baris teks..." data-layout-field="text" data-layout-section="' + section + '" data-row-index="' + index + '">' + esc(row.text) + '</textarea></label>' +
+          '<label>Ukuran huruf (pt)<input type="number" min="8" max="36" value="' + row.fontSize + '" data-layout-field="fontSize" data-layout-section="' + section + '" data-row-index="' + index + '"></label>' +
+          '<label>Perataan<select data-layout-field="align" data-layout-section="' + section + '" data-row-index="' + index + '">' + align + '</select></label>' +
+          '<label class="layout-bold"><input type="checkbox" data-layout-field="bold" data-layout-section="' + section + '" data-row-index="' + index + '" ' + (row.bold ? "checked" : "") + '> Tebal</label></div>';
+      }
+      return '<div class="layout-row-card">' +
+        '<div class="layout-row-top"><b>Baris ' + (index + 1) + ' · ' + (row.type === "image" ? "Gambar" : "Teks") + '</b>' +
+        '<div class="layout-row-buttons">' +
+        '<button type="button" class="btn btn-ghost btn-small" data-layout-action="up" data-layout-section="' + section + '" data-row-index="' + index + '" ' + (index === 0 ? "disabled" : "") + '>↑</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-layout-action="down" data-layout-section="' + section + '" data-row-index="' + index + '" ' + (index === rows.length - 1 ? "disabled" : "") + '>↓</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-layout-action="delete" data-layout-section="' + section + '" data-row-index="' + index + '">Hapus</button>' +
+        '</div></div>' + fields + '</div>';
+    }).join("");
+  }
+
+  function renderReportLayoutEditor() {
+    renderLayoutEditorSection("header");
+    renderLayoutEditorSection("footer");
+  }
+
+  function renderLayoutRows(section) {
+    return (state.layout[section] || []).map(function (row) {
+      const align = ["left", "center", "right"].includes(row.align) ? row.align : "left";
+      if (row.type === "image") {
+        if (!row.src || !/^data:image\/(png|jpeg|webp);base64,/i.test(row.src)) return "";
+        const width = Math.max(10, Math.min(100, Number(row.width) || 30));
+        return '<div class="document-layout-image" style="text-align:' + align + '"><img src="' + row.src + '" alt="" style="width:' + width + '%"></div>';
+      }
+      const fontSize = Math.max(8, Math.min(36, Number(row.fontSize) || 11));
+      return '<div class="document-layout-text" style="text-align:' + align + ';font-size:' + fontSize + 'pt;font-weight:' + (row.bold ? "700" : "400") + '">' + esc(row.text).replace(/\n/g, "<br>") + '</div>';
+    }).join("");
+  }
+
+  function refreshReportLayoutPreview() {
+    const header = document.querySelector("#reportOutput .document-custom-header");
+    const footer = document.querySelector("#reportOutput .document-custom-footer");
+    if (header) header.innerHTML = renderLayoutRows("header");
+    if (footer) footer.innerHTML = renderLayoutRows("footer");
+    updatePrintRule();
+  }
+
+  function bindReportLayoutEditor() {
+    const editor = $("reportLayoutEditor");
+    if (!editor) return;
+
+    editor.addEventListener("click", function (event) {
+      const add = event.target.closest("[data-add-layout-row]");
+      if (add) {
+        const parts = add.getAttribute("data-add-layout-row").split(":");
+        const section = parts[0] === "footer" ? "footer" : "header";
+        const type = parts[1] === "image" ? "image" : "text";
+        if (state.layout[section].length >= 12) { notify("Maksimal 12 baris per bagian."); return; }
+        state.layout[section].push({ type: type, text: "", src: "", align: "left", fontSize: 11, bold: true, width: 30 });
+        renderLayoutEditorSection(section);
+        saveReportLayout();
+        refreshReportLayoutPreview();
+        return;
+      }
+
+      const clear = event.target.closest("[data-layout-reset]");
+      if (clear) {
+        const section = clear.getAttribute("data-layout-reset");
+        if (!["header", "footer"].includes(section)) return;
+        if (!window.confirm("Kosongkan seluruh baris " + section + "?")) return;
+        state.layout[section] = [];
+        renderLayoutEditorSection(section);
+        saveReportLayout();
+        refreshReportLayoutPreview();
+        return;
+      }
+
+      const actionButton = event.target.closest("[data-layout-action]");
+      if (!actionButton) return;
+      const section = actionButton.getAttribute("data-layout-section");
+      const index = Number(actionButton.getAttribute("data-row-index"));
+      const rows = state.layout[section];
+      if (!rows || !rows[index]) return;
+      const action = actionButton.getAttribute("data-layout-action");
+      if (action === "delete") rows.splice(index, 1);
+      else if (action === "up" && index > 0) {
+        const swap = rows[index - 1]; rows[index - 1] = rows[index]; rows[index] = swap;
+      } else if (action === "down" && index < rows.length - 1) {
+        const swap = rows[index + 1]; rows[index + 1] = rows[index]; rows[index] = swap;
+      }
+      renderLayoutEditorSection(section);
+      saveReportLayout();
+      refreshReportLayoutPreview();
+    });
+
+    editor.addEventListener("input", function (event) {
+      const target = event.target;
+      if (!target.matches("[data-layout-field]")) return;
+      const section = target.getAttribute("data-layout-section");
+      const index = Number(target.getAttribute("data-row-index"));
+      const row = state.layout[section] && state.layout[section][index];
+      if (!row) return;
+      const field = target.getAttribute("data-layout-field");
+      let value = field === "bold" ? target.checked : target.value;
+      if (field === "fontSize") value = Math.max(8, Math.min(36, Number(value) || 11));
+      if (field === "width") value = Math.max(10, Math.min(100, Number(value) || 30));
+      row[field] = value;
+      saveReportLayout();
+      refreshReportLayoutPreview();
+    });
+
+    editor.addEventListener("change", function (event) {
+      const target = event.target;
+      if (target.matches("[data-layout-image]")) {
+        const section = target.getAttribute("data-layout-image");
+        const index = Number(target.getAttribute("data-row-index"));
+        const row = state.layout[section] && state.layout[section][index];
+        const file = target.files && target.files[0];
+        if (!row || !file) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { notify("Gunakan gambar PNG, JPG, atau WebP."); target.value = ""; return; }
+        if (file.size > 250 * 1024) { notify("Ukuran gambar maksimal 250 KB per baris."); target.value = ""; return; }
+        const reader = new FileReader();
+        reader.onload = function () {
+          row.src = String(reader.result || "");
+          saveReportLayout();
+          renderLayoutEditorSection(section);
+          refreshReportLayoutPreview();
+          notify("Gambar berhasil ditambahkan ke " + section + ".");
+        };
+        reader.onerror = function () { notify("Gambar gagal dibaca."); };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
   function updatePrintRule() {
     let style = $("reportPageRule");
     if (!style) {
@@ -1243,7 +1450,11 @@
     }
     const size = $("paperSize").value || "A4";
     const orientation = $("orientation").value || "landscape";
-    style.textContent = "@media print{@page{size:" + size + " " + orientation + ";margin:12mm}}";
+    const hasHeader = !!(state.layout && state.layout.header && state.layout.header.length);
+    const hasFooter = !!(state.layout && state.layout.footer && state.layout.footer.length);
+    const topMargin = hasHeader ? "34mm" : "12mm";
+    const bottomMargin = hasFooter ? "30mm" : "12mm";
+    style.textContent = "@media print{@page{size:" + size + " " + orientation + ";margin:" + topMargin + " 12mm " + bottomMargin + " 12mm}}";
   }
   async function exportExcel() {
     if (!state.reportRows.length) { notify("Buat pratinjau laporan terlebih dahulu."); return; }
@@ -1425,6 +1636,7 @@
     }, true);
     $("exportExcelBtn").addEventListener("click", exportExcel);
     $("logoInput").addEventListener("change", function (event) { readLogo(event.target.files[0]); });
+    bindReportLayoutEditor();
     $("orientation").addEventListener("change", updatePrintRule);
     $("paperSize").addEventListener("change", updatePrintRule);
   }
