@@ -1,53 +1,55 @@
 # Portal Kependudukan Kepri
 
-PWA entry point for the existing Portal Data Kependudukan Kepri Apps Script application, with a separate browser-local Report Studio.
+PWA full-screen entry point for the existing Portal Data Kependudukan Kepri Apps Script application, with a browser-local Report Studio.
 
-## Current architecture
+## User experience
 
-- **GitHub Pages / PWA:** installable entry point, responsive navigation, app-shell cache, and Report Studio.
-- **Existing Google Apps Script Web App:** the full source application remains responsible for dashboard, GIS, user/admin authentication, CRUD, imports, data requests, visitor statistics, and existing exports.
-- **Google Spreadsheet / Drive:** remain the existing data and file stores used by Apps Script.
+- No external left sidebar or PWA navigation rail.
+- The existing Google Apps Script portal occupies the full browser viewport.
+- Apps Script keeps its own dashboard, GIS, login, admin, and operational menus.
+- A visible **Login Admin** button opens the existing server-validated login flow.
+- All existing settings remain in the Apps Script Admin Panel and are shown only after admin login.
+- PWA-specific settings (changing the Apps Script Web App URL) are opened from the authenticated Admin Panel, not from a public PWA menu.
+- Report Studio is also opened from the authenticated Admin Panel.
+- The PWA shell keeps the Apps Script session in its iframe while switching to Report Studio or PWA settings, then returns to the portal.
 
-The Apps Script application opens inside a full-height workspace. The PWA navigation stays available on the left; when the existing portal is open, the PWA's extra top bar and page scroll are hidden so the Apps Script page gets the available height. Only the embedded source application scrolls. This preserves the existing `google.script.run` runtime and business logic.
+## Architecture
 
-## Configure the portal URL
+- **GitHub Pages / PWA:** full-screen shell and local Report Studio.
+- **Existing Google Apps Script Web App:** dashboard, GIS, administrator authentication, CRUD, imports, data requests, visitor statistics, current settings, and exports.
+- **Google Spreadsheet / Drive:** current data and document stores used by the original Apps Script application.
 
-1. Open the PWA: https://varizreza.github.io/portal-kependudukan-kepri/
-2. On **Portal Utama**, paste the Web App URL from Apps Script → Deploy → Manage deployments.
-3. Use the URL ending in `/exec`, for example `https://script.google.com/macros/s/DEPLOYMENT_ID/exec`.
-4. Select **Simpan & buka portal**.
+This architecture preserves the Apps Script `google.script.run` runtime and existing business logic rather than replacing the backend with a second API.
 
-The URL is stored in local browser storage on that device only. It is not committed to this public repository. The PWA does not store administrator passwords or session tokens for the embedded app.
+## First-time configuration
+
+If the portal URL has not been saved on a device, the PWA displays a one-time connection form. Paste the Web App URL from Apps Script → Deploy → Manage deployments (the URL ending in `/exec`). After saving, the connection setting is no longer shown in the public PWA interface. To change it later, log in through **Login Admin** and use **Menu Admin → Pengaturan Aplikasi**.
+
+The URL is stored only in that browser/device. It is not committed to this public repository. No admin password or session token is stored by the PWA shell.
 
 ## Report Studio
 
-Report Studio remains a separate PWA module. It reads the selected CSV/Excel file in the browser and provides:
-- CSV, XLS, and XLSX input (Excel library is loaded from a CDN).
-- Sheet/header and column selection, filters, grouping, and raw table preview.
+Report Studio is now reachable from **Login Admin → Menu Admin → Report Studio**. It reads CSV/XLS/XLSX locally in the browser and supports:
+- Sheet/header and column selection, grouping, raw table preview, and filters.
 - SUM, COUNT, AVERAGE, MIN, MAX, and percentage-of-total.
-- Table and chart preview, report title/period/source, optional logo.
+- Table/chart preview, report title/period/source, optional logo.
 - A4/A3/Legal, portrait/landscape, and table header color.
-- Export to Excel and print / Save as PDF using the browser print dialog.
+- Export to Excel and print / Save as PDF through the browser print dialog.
 
-The selected source file is not uploaded by Report Studio. The exported report is generated on the device.
+The selected source file is not uploaded to Apps Script or GitHub.
 
 ## Corrected Apps Script source
 
-The corrected ZIP supplied by the owner contains the complete original portal with 9 categories and its existing features. It is not mirrored into this public repository because the Apps Script project contains maintenance and server code that should not be published wholesale.
-
-A local security patch package is prepared separately. It makes setup, schema upgrade, repair, and related helpers private to Apps Script; it has not been installed into the live Apps Script deployment. See `SOURCE_AUDIT.md` for the actual source review and its risks.
-
-## Important boundaries
-
-- Changes to the PWA wrapper and Report Studio can be committed here and published automatically.
-- Changes to the iframe-hosted Apps Script application must be applied to the private Apps Script project and redeployed separately.
-- The service worker caches the PWA shell only. The embedded Apps Script application still requires an internet connection.
-- The corrected ZIP contains a placeholder Spreadsheet ID. Set the real ID only in the private Apps Script project, never in this public repository.
+The corrected ZIP supplied by the owner contains the original nine-category portal. A full security and PWA integration patch package is prepared separately; it must be applied to the private Apps Script project and redeployed. The public repository intentionally does not mirror the complete Apps Script source.
 
 ## GitHub Pages
 
-Repository Settings → Pages → Build and deployment → Source: **GitHub Actions**. The workflow in `.github/workflows/pages.yml` deploys the static PWA when `main` changes.
+Repository Settings → Pages → Build and deployment → Source: **GitHub Actions**. The workflow in `.github/workflows/pages.yml` publishes the PWA whenever `main` changes.
 
 ## Security
 
-Read `SOURCE_AUDIT.md` and `SECURITY.md` before changing the Apps Script project. The current Web App manifest uses `ANYONE_ANONYMOUS`; public endpoints are expected to return only approved aggregate statistics. Ensure no individual-level personal records (NIK, full names, KK numbers, or detailed addresses) are present in sheets accessible to public endpoints.
+- The original Apps Script login checks the admin session on the server for privileged operations.
+- Settings are located inside the existing Admin Panel, which is displayed only after successful login.
+- The two PWA navigation messages only switch the parent PWA view; they do not carry tokens, credentials, or personal data.
+- This UI visibility does not replace server authorization. Keep all privileged Apps Script methods protected by `requireAdmin_()`.
+- This public repository must not contain NIK, names, KK numbers, addresses, raw population files, Spreadsheet IDs, passwords, tokens, or private deployment details.
