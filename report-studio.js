@@ -1,11 +1,346 @@
 (function () {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "" };
+  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "" };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
   let xlsxLoaderPromise = null;
   const XLSX_CDN_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  const SAVED_DB_NAME = "portal-kepri-report-studio";
+  const SAVED_DB_VERSION = 1;
+  const SAVED_STORE_NAME = "districtFiles";
+  const LAST_DATASET_KEY = "portal_kepri_report_last_dataset_v1";
+  let savedDbPromise = null;
+  let savedRecordsCache = [];
+
+  function openSavedDatabase() {
+    if (!("indexedDB" in window)) return Promise.reject(new Error("Browser ini tidak mendukung penyimpanan lokal IndexedDB."));
+    if (savedDbPromise) return savedDbPromise;
+
+    savedDbPromise = new Promise(function (resolve, reject) {
+      const request = indexedDB.open(SAVED_DB_NAME, SAVED_DB_VERSION);
+      request.onupgradeneeded = function () {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(SAVED_STORE_NAME)) {
+          const store = db.createObjectStore(SAVED_STORE_NAME, { keyPath: "id" });
+          store.createIndex("datasetKey", "datasetKey", { unique: false });
+          store.createIndex("importedAt", "importedAt", { unique: false });
+        }
+      };
+      request.onsuccess = function () {
+        const db = request.result;
+        db.onversionchange = function () { db.close(); savedDbPromise = null; };
+        resolve(db);
+      };
+      request.onerror = function () {
+        savedDbPromise = null;
+        reject(request.error || new Error("Penyimpanan lokal gagal dibuka."));
+      };
+      request.onblocked = function () {
+        savedDbPromise = null;
+        reject(new Error("Penyimpanan lokal sedang dipakai tab lain. Tutup tab Portal lainnya lalu coba lagi."));
+      };
+    });
+    return savedDbPromise;
+  }
+
+  function transactionDone(transaction) {
+    return new Promise(function (resolve, reject) {
+      transaction.oncomplete = function () { resolve(true); };
+      transaction.onerror = function () { reject(transaction.error || new Error("Transaksi penyimpanan gagal.")); };
+      transaction.onabort = function () { reject(transaction.error || new Error("Penyimpanan dibatalkan browser.")); };
+    });
+  }
+
+  async function getAllSavedRecords() {
+    const db = await openSavedDatabase();
+    return new Promise(function (resolve, reject) {
+      const transaction = db.transaction(SAVED_STORE_NAME, "readonly");
+      const request = transaction.objectStore(SAVED_STORE_NAME).getAll();
+      request.onsuccess = function () { resolve(request.result || []); };
+      request.onerror = function () { reject(request.error || new Error("Daftar file tersimpan gagal dibaca.")); };
+    });
+  }
+
+  function deriveDatasetInfo(fileName) {
+    const base = String(fileName || "").replace(/\.[^.]+$/, "");
+    const suffix = base.match(/_(\d{4})_([A-Za-z][A-Za-z0-9-]*)$/i);
+    const automaticLabel = suffix ? base.slice(0, suffix.index) : base;
+    const manualLabel = $("datasetLabelInput") ? $("datasetLabelInput").value.trim() : "";
+    const label = manualLabel || automaticLabel || base || "Dataset Kependudukan";
+    return { key: normalizeHeader(label), label: label };
+  }
+
+  function makeSavedRecord(entry, datasetInfo) {
+    const regionIdentity = entry.regionCode || entry.regionName || entry.file.name;
+    const safeRegionKey = normalizeHeader(regionIdentity) || normalizeHeader(entry.file.name);
+    return {
+      id: datasetInfo.key + "::" + safeRegionKey,
+      datasetKey: datasetInfo.key,
+      datasetLabel: datasetInfo.label,
+      sourceFileName: entry.file.name,
+      regionName: entry.regionName || "",
+      regionCode: entry.regionCode || "",
+      headers: entry.headers.slice(),
+      rows: entry.rows,
+      rowCount: entry.rows.length,
+      fileSize: entry.file.size || 0,
+      fileType: entry.file.type || "application/octet-stream",
+      originalBlob: entry.file.slice(0, entry.file.size, entry.file.type || "application/octet-stream"),
+      importedAt: Date.now()
+    };
+  }
+
+  async function saveImportedRecords(records) {
+    const db = await openSavedDatabase();
+    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SAVED_STORE_NAME);
+    records.forEach(function (record) { store.put(record); });
+    await done;
+
+    try {
+      if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+    } catch (error) {
+      // IndexedDB tetap tersimpan walau browser tidak memberikan status persistent.
+    }
+  }
+
+  async function deleteSavedRecordsByDataset(datasetKey) {
+    const db = await openSavedDatabase();
+    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SAVED_STORE_NAME);
+    const request = store.index("datasetKey").openCursor(IDBKeyRange.only(datasetKey));
+    request.onsuccess = function () {
+      const cursor = request.result;
+      if (cursor) {
+        cursor.delete();
+        cursor.continue();
+      }
+    };
+    await done;
+  }
+
+  async function deleteSavedRecord(id) {
+    const db = await openSavedDatabase();
+    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(SAVED_STORE_NAME).delete(id);
+    await done;
+  }
+
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return value + " B";
+    if (value < 1024 * 1024) return (value / 1024).toFixed(0) + " KB";
+    return (value / 1024 / 1024).toFixed(1) + " MB";
+  }
+
+  function formatStoredDate(value) {
+    if (!value) return "Tanggal tidak diketahui";
+    return new Date(value).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function groupSavedRecords(records) {
+    const groups = new Map();
+    records.forEach(function (record) {
+      if (!groups.has(record.datasetKey)) {
+        groups.set(record.datasetKey, {
+          key: record.datasetKey,
+          label: record.datasetLabel || record.datasetKey,
+          records: [],
+          latest: 0,
+          rowCount: 0,
+          bytes: 0
+        });
+      }
+      const group = groups.get(record.datasetKey);
+      group.records.push(record);
+      group.latest = Math.max(group.latest, Number(record.importedAt) || 0);
+      group.rowCount += Number(record.rowCount) || 0;
+      group.bytes += Number(record.fileSize) || 0;
+    });
+    return Array.from(groups.values()).sort(function (a, b) { return b.latest - a.latest; });
+  }
+
+  function renderSavedFileList(datasetKey) {
+    const target = $("savedDatasetFiles");
+    if (!target) return;
+    const records = savedRecordsCache.filter(function (record) { return record.datasetKey === datasetKey; })
+      .sort(function (a, b) { return String(a.regionName || a.sourceFileName).localeCompare(String(b.regionName || b.sourceFileName), "id"); });
+
+    if (!records.length) {
+      target.innerHTML = '<p class="saved-empty">Belum ada file tersimpan dalam kelompok ini.</p>';
+      return;
+    }
+    target.innerHTML = records.map(function (record) {
+      const region = record.regionName || record.regionCode || "Wilayah belum terdeteksi";
+      return '<div class="saved-file-row">' +
+        '<div class="saved-file-main"><b>' + esc(region) + '</b><span>' + esc(record.sourceFileName) + '</span><small>' +
+        nf.format(record.rowCount || 0) + ' baris · ' + formatBytes(record.fileSize) + ' · ' + esc(formatStoredDate(record.importedAt)) +
+        '</small></div><div class="saved-file-actions">' +
+        '<button type="button" class="btn btn-outline btn-small" data-download-file="' + esc(record.id) + '">Unduh asli</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-delete-file="' + esc(record.id) + '" aria-label="Hapus file">Hapus</button>' +
+        '</div></div>';
+    }).join("");
+  }
+
+  async function updateStorageStatus() {
+    const target = $("storageStatus");
+    if (!target) return;
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) {
+        target.textContent = "File tersimpan di IndexedDB browser ini. Informasi kapasitas tidak tersedia.";
+        return;
+      }
+      const estimate = await navigator.storage.estimate();
+      const usage = formatBytes(estimate.usage || 0);
+      const quota = estimate.quota ? formatBytes(estimate.quota) : "tidak diketahui";
+      let persistence = "";
+      if (navigator.storage.persisted) {
+        const persisted = await navigator.storage.persisted();
+        persistence = persisted ? " · penyimpanan dipertahankan browser" : " · browser masih dapat menghapus data lokal saat ruang sangat terbatas";
+      }
+      target.textContent = "Penyimpanan browser terpakai " + usage + " dari perkiraan " + quota + persistence + ".";
+    } catch (error) {
+      target.textContent = "Data disimpan di browser ini. Status kapasitas tidak dapat dibaca.";
+    }
+  }
+
+  async function refreshSavedDatasets(preferredKey) {
+    const select = $("savedDatasetSelect");
+    if (!select) return;
+    try {
+      savedRecordsCache = await getAllSavedRecords();
+      const groups = groupSavedRecords(savedRecordsCache);
+      select.innerHTML = '<option value="">Pilih kelompok data tersimpan...</option>' + groups.map(function (group) {
+        const label = group.label.replace(/[_-]+/g, " ");
+        return '<option value="' + esc(group.key) + '">' + esc(label) + ' · ' +
+          group.records.length + ' file · ' + nf.format(group.rowCount) + ' baris</option>';
+      }).join("");
+
+      const targetKey = preferredKey || state.activeDatasetKey || "";
+      if (targetKey && groups.some(function (group) { return group.key === targetKey; })) {
+        select.value = targetKey;
+      } else if (groups.length) {
+        select.value = groups[0].key;
+      }
+      const selectedKey = select.value;
+      renderSavedFileList(selectedKey);
+
+      const info = $("savedDatasetInfo");
+      if (info) {
+        const selected = groups.find(function (group) { return group.key === selectedKey; });
+        info.textContent = selected
+          ? selected.records.length + " file tersimpan · " + nf.format(selected.rowCount) + " baris · " + formatBytes(selected.bytes) + " · terakhir diperbarui " + formatStoredDate(selected.latest)
+          : savedRecordsCache.length ? savedRecordsCache.length + " file tersimpan. Pilih kelompok data untuk menggunakannya." : "Belum ada dataset tersimpan. File yang diunggah akan disimpan otomatis pada perangkat ini.";
+      }
+      const loadButton = $("loadSavedDatasetBtn");
+      const deleteButton = $("deleteSavedDatasetBtn");
+      if (loadButton) loadButton.disabled = !selectedKey;
+      if (deleteButton) deleteButton.disabled = !selectedKey;
+      await updateStorageStatus();
+    } catch (error) {
+      const info = $("savedDatasetInfo");
+      if (info) info.textContent = error.message || "Penyimpanan lokal tidak dapat dibuka.";
+      const status = $("storageStatus");
+      if (status) status.textContent = "Penyimpanan lokal tidak tersedia di browser ini.";
+    }
+  }
+
+  function applySavedRecords(records, quiet) {
+    if (!records || !records.length) throw new Error("Tidak ada file tersimpan pada kelompok data ini.");
+    const allHeaders = [];
+    records.forEach(function (record) {
+      (record.headers || []).forEach(function (header) {
+        if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
+      });
+    });
+    ["Kabupaten/Kota (Sumber)", "Kode Kab/Kota (Sumber)", "Tingkat Wilayah", "File Sumber", "Wilayah Lengkap"].forEach(function (header) {
+      if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
+    });
+
+    state.headers = allHeaders;
+    state.rows = records.reduce(function (result, record) {
+      (record.rows || []).forEach(function (row) {
+        const aligned = {};
+        allHeaders.forEach(function (header) { aligned[header] = row[header] == null ? "" : row[header]; });
+        result.push(aligned);
+      });
+      return result;
+    }, []);
+    state.importFiles = records.map(function (record) { return record.sourceFileName; });
+    state.file = {
+      name: records.length + " file tersimpan",
+      files: records.map(function (record) { return record.sourceFileName; })
+    };
+    state.activeDatasetKey = records[0].datasetKey;
+    $("fileInfo").hidden = false;
+    $("fileInfo").textContent = records.length + " file kabupaten/kota dipulihkan dari penyimpanan browser · " +
+      nf.format(state.rows.length) + " baris data.";
+    $("sheetArea").hidden = true;
+    $("headerArea").hidden = true;
+    if ($("datasetLabelInput")) $("datasetLabelInput").value = records[0].datasetLabel || "";
+    updateColumnMappings();
+    $("previewPanel").hidden = true;
+    $("previewBtn").disabled = !state.rows.length;
+    try { localStorage.setItem(LAST_DATASET_KEY, state.activeDatasetKey); } catch (error) {}
+    if (!quiet) notify("Dataset tersimpan berhasil dimuat kembali.");
+  }
+
+  async function loadSavedDataset(datasetKey, quiet) {
+    const all = await getAllSavedRecords();
+    const records = all.filter(function (record) { return record.datasetKey === datasetKey; });
+    applySavedRecords(records, quiet);
+    await refreshSavedDatasets(datasetKey);
+  }
+
+  async function initializeSavedDatasets() {
+    await refreshSavedDatasets();
+    let lastKey = "";
+    try { lastKey = localStorage.getItem(LAST_DATASET_KEY) || ""; } catch (error) {}
+    const groups = groupSavedRecords(savedRecordsCache);
+    const chosen = groups.find(function (group) { return group.key === lastKey; }) || groups[0];
+    if (chosen) {
+      try {
+        await loadSavedDataset(chosen.key, true);
+        if ($("savedDatasetSelect")) $("savedDatasetSelect").value = chosen.key;
+      } catch (error) {
+        const info = $("savedDatasetInfo");
+        if (info) info.textContent = error.message || "Dataset tersimpan gagal dipulihkan.";
+      }
+    }
+  }
+
+  function downloadOriginalFile(recordId) {
+    const record = savedRecordsCache.find(function (item) { return item.id === recordId; });
+    if (!record || !record.originalBlob) return;
+    const url = URL.createObjectURL(record.originalBlob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = record.sourceFileName || "data-kependudukan.xlsx";
+    link.click();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function clearCurrentDatasetView() {
+    state.rows = [];
+    state.headers = [];
+    state.file = null;
+    state.importFiles = [];
+    state.reportRows = [];
+    state.reportHeaders = [];
+    state.activeDatasetKey = "";
+    $("fileInfo").hidden = true;
+    $("previewPanel").hidden = true;
+    $("previewBtn").disabled = true;
+    $("columnChecks").innerHTML = '<small>Unggah file untuk memilih kolom.</small>';
+    $("groupBy").innerHTML = '<option value="">Unggah data dahulu</option>';
+    $("measureBy").innerHTML = '<option value="">Unggah data dahulu</option>';
+    $("groupBy").disabled = true;
+    $("measureBy").disabled = true;
+  }
 
   function ensureXlsxLoaded() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -189,12 +524,7 @@
     const files = fileList ? Array.from(fileList) : [];
     if (!files.length) return;
 
-    state.rows = [];
-    state.headers = [];
-    state.reportRows = [];
-    state.reportHeaders = [];
     $("fileError").textContent = "";
-
     if (files.length > 20) {
       $("fileError").textContent = "Maksimal 20 file dapat diproses sekaligus.";
       return;
@@ -236,54 +566,32 @@
         imported.push(matrixToImportedFile(matrix, file));
       }
 
-      const allHeaders = [];
-      imported.forEach(function (entry) {
-        entry.headers.forEach(function (header) {
-          if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
-        });
+      const manualLabel = $("datasetLabelInput") ? $("datasetLabelInput").value.trim() : "";
+      const derivedGroups = imported.map(function (entry) {
+        const info = deriveDatasetInfo(entry.file.name);
+        return { key: manualLabel ? normalizeHeader(manualLabel) : info.key, label: manualLabel || info.label };
       });
-      ["Kabupaten/Kota (Sumber)", "Kode Kab/Kota (Sumber)", "Tingkat Wilayah", "File Sumber", "Wilayah Lengkap"].forEach(function (header) {
-        if (allHeaders.indexOf(header) === -1) allHeaders.push(header);
-      });
+      const uniqueKeys = Array.from(new Set(derivedGroups.map(function (group) { return group.key; })));
+      if (uniqueKeys.length !== 1 || !uniqueKeys[0]) {
+        throw new Error("Nama file menunjukkan kelompok data berbeda. Isi Nama kelompok data yang sama untuk menggabungkan 7 kabupaten/kota dalam satu dataset.");
+      }
+      const datasetInfo = derivedGroups[0];
+      const records = imported.map(function (entry) { return makeSavedRecord(entry, datasetInfo); });
 
-      state.headers = allHeaders;
-      state.rows = imported.reduce(function (result, entry) {
-        entry.rows.forEach(function (row) {
-          const aligned = {};
-          allHeaders.forEach(function (header) { aligned[header] = row[header] == null ? "" : row[header]; });
-          result.push(aligned);
-        });
-        return result;
-      }, []);
-      state.importFiles = files.slice();
-      state.workbooks = [];
-      state.file = {
-        name: files.length + " file kabupaten/kota",
-        files: files.map(function (file) { return file.name; })
-      };
+      await saveImportedRecords(records);
+      const allSaved = await getAllSavedRecords();
+      const activeRecords = allSaved.filter(function (record) { return record.datasetKey === datasetInfo.key; })
+        .sort(function (a, b) { return String(a.regionName || a.sourceFileName).localeCompare(String(b.regionName || b.sourceFileName), "id"); });
+      applySavedRecords(activeRecords, true);
+      await refreshSavedDatasets(datasetInfo.key);
 
-      const regions = Array.from(new Set(imported.map(function (entry) {
-        return entry.regionName || entry.regionCode || entry.file.name;
-      })));
-      $("fileInfo").hidden = false;
-      $("fileInfo").textContent =
-        files.length + " file · " + regions.length + " kabupaten/kota terdeteksi · " +
-        nf.format(state.rows.length) + " baris data. Sheet pertama setiap workbook digunakan.";
-      $("sheetArea").hidden = true;
-      $("headerArea").hidden = false;
-      updateColumnMappings();
-      $("previewPanel").hidden = true;
-      $("previewBtn").disabled = false;
-      notify("Berhasil membaca " + files.length + " file.");
+      const replaced = records.filter(function (record) {
+        return savedRecordsCache.some(function (saved) { return saved.id === record.id && saved.importedAt !== record.importedAt; });
+      }).length;
+      notify("Data tersimpan otomatis. " + activeRecords.length + " file dalam kelompok ini siap diolah.");
+      if (replaced) $("fileInfo").textContent += " · " + replaced + " file daerah diperbarui.";
     } catch (error) {
-      state.rows = [];
-      state.headers = [];
-      state.importFiles = [];
-      state.workbooks = [];
-      state.file = null;
-      $("fileInfo").hidden = true;
-      $("previewBtn").disabled = true;
-      $("fileError").textContent = error.message || "Salah satu file tidak dapat dibaca.";
+      $("fileError").textContent = error.message || "File tidak dapat dibaca atau disimpan.";
     }
   }
 
@@ -598,6 +906,7 @@
       state.workbooks = [];
       state.reportRows = [];
       state.reportHeaders = [];
+      state.activeDatasetKey = "";
       $("fileInfo").hidden = false;
       $("fileInfo").textContent = state.file.name + " · " + nf.format(state.rows.length) + " baris · sumber data modul";
       $("sheetArea").hidden = true;
@@ -616,6 +925,61 @@
   function bind() {
     injectControls();
     $("fileInput").addEventListener("change", loadSelectedFile);
+    const savedSelect = $("savedDatasetSelect");
+    if (savedSelect) savedSelect.addEventListener("change", function () { renderSavedFileList(savedSelect.value); });
+    const loadSavedButton = $("loadSavedDatasetBtn");
+    if (loadSavedButton) loadSavedButton.addEventListener("click", function () {
+      if (!savedSelect || !savedSelect.value) return;
+      loadSavedButton.disabled = true;
+      loadSavedDataset(savedSelect.value, false).catch(function (error) {
+        $("fileError").textContent = error.message || "Dataset tersimpan gagal dimuat.";
+      }).finally(function () { loadSavedButton.disabled = false; });
+    });
+    const deleteDatasetButton = $("deleteSavedDatasetBtn");
+    if (deleteDatasetButton) deleteDatasetButton.addEventListener("click", async function () {
+      if (!savedSelect || !savedSelect.value) return;
+      const key = savedSelect.value;
+      if (!window.confirm("Hapus semua file dalam kelompok dataset ini dari penyimpanan browser? Tindakan ini tidak dapat dibatalkan.")) return;
+      try {
+        await deleteSavedRecordsByDataset(key);
+        if (state.activeDatasetKey === key) clearCurrentDatasetView();
+        try { if (localStorage.getItem(LAST_DATASET_KEY) === key) localStorage.removeItem(LAST_DATASET_KEY); } catch (error) {}
+        await refreshSavedDatasets();
+        notify("Kelompok dataset dihapus dari perangkat ini.");
+      } catch (error) {
+        $("fileError").textContent = error.message || "Dataset gagal dihapus.";
+      }
+    });
+    const savedFiles = $("savedDatasetFiles");
+    if (savedFiles) savedFiles.addEventListener("click", async function (event) {
+      const downloadButton = event.target.closest("[data-download-file]");
+      if (downloadButton) {
+        downloadOriginalFile(downloadButton.getAttribute("data-download-file"));
+        return;
+      }
+      const deleteButton = event.target.closest("[data-delete-file]");
+      if (deleteButton) {
+        const id = deleteButton.getAttribute("data-delete-file");
+        if (!window.confirm("Hapus file daerah ini dari penyimpanan browser?")) return;
+        try {
+          const record = savedRecordsCache.find(function (item) { return item.id === id; });
+          await deleteSavedRecord(id);
+          if (record && state.activeDatasetKey === record.datasetKey) {
+            const remaining = (await getAllSavedRecords()).filter(function (item) { return item.datasetKey === record.datasetKey; });
+            if (remaining.length) applySavedRecords(remaining, true);
+            else clearCurrentDatasetView();
+          }
+          await refreshSavedDatasets(state.activeDatasetKey);
+          notify("File tersimpan dihapus.");
+        } catch (error) {
+          $("fileError").textContent = error.message || "File gagal dihapus.";
+        }
+      }
+    });
+    initializeSavedDatasets().catch(function (error) {
+      const info = $("savedDatasetInfo");
+      if (info) info.textContent = error.message || "Penyimpanan lokal belum dapat dibuka.";
+    });
     $("sheetSelect").addEventListener("change", function () { try { readSelectedSheet(); } catch (e) { $("fileError").textContent = e.message; } });
     if ($("levelFilter")) $("levelFilter").addEventListener("change", function () {
       const level = $("levelFilter").value;
@@ -640,7 +1004,7 @@
     }, true);
     $("printBtn").addEventListener("click", updatePrintRule);
     $("resetBtn").addEventListener("click", function () {
-      state.rows = []; state.headers = []; state.file = null; state.importFiles = []; state.workbooks = [];
+      state.rows = []; state.headers = []; state.file = null; state.importFiles = []; state.workbooks = []; state.activeDatasetKey = "";
       state.reportRows = []; state.reportHeaders = []; state.logo = "";
       $("fileInput").value = "";
       $("fileInfo").hidden = true;
