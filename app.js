@@ -165,7 +165,7 @@
       const width = Math.max(1, item.total / max * 100);
       return '<div class="bar-row"><span class="bar-label" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + width + '%"></div></div><b class="bar-number">' + numberFormat.format(item.total) + "</b></div>";
     }).join("");
-    return '<div class="chart"><h3>Grafik berdasarkan ' + escapeHtml($("groupBy").value) + "</h3><div class="bar-list">" + bars + "</div></div>";
+    return '<div class="chart"><h3>Grafik berdasarkan ' + escapeHtml($("groupBy").value) + '</h3><div class="bar-list">' + bars + '</div></div>';
   }
   function makeReport() {
     $("fileError").textContent = "";
