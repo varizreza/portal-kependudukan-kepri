@@ -124,6 +124,7 @@
 
   function openReportStudioFromAdmin(context) {
     if (context) adminSourceContext = context;
+    if (adminSourceContext) window.__PORTAL_ADMIN_SOURCE_CONTEXT = adminSourceContext;
     showShellMessage("Membuka Report Studio...");
     return ensureReportStudioLoaded()
       .then(function () {
