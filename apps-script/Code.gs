@@ -242,6 +242,31 @@ function getAllData() {
   return { status: "success", data: result.data };
 }
 
+function portalGetAdminData_(token, category) {
+  portalRequireAdmin_(token);
+  const ss = getPortalSpreadsheet_();
+  const categories = category ? [String(category)] : Object.keys(PORTAL_SCHEMA);
+  const output = {};
+  categories.forEach(function (cat) {
+    const schema = PORTAL_SCHEMA[cat];
+    if (!schema) throw new Error("Kategori data tidak dikenal: " + cat);
+    const sheet = ss.getSheetByName(schema.sheet);
+    output[cat] = [];
+    if (!sheet || sheet.getLastRow() < 2) return;
+    const rowCount = Math.min(sheet.getLastRow() - 1, PORTAL_CONFIG.MAX_PUBLIC_ROWS_PER_CATEGORY);
+    const data = sheet.getRange(2, 1, rowCount, schema.keys.length).getValues();
+    data.forEach(function (sourceRow) {
+      if (sourceRow[0] === "" || sourceRow[0] === null) return;
+      const record = {};
+      schema.keys.forEach(function (key, index) {
+        record[key] = portalSerializeValue_(sourceRow[index]);
+      });
+      output[cat].push(record);
+    });
+  });
+  return { status: "success", data: output, generatedAt: new Date().toISOString() };
+}
+
 function portalNormalizeRecord_(category, source) {
   const schema = PORTAL_SCHEMA[category];
   if (!schema) throw new Error("Kategori data tidak dikenal.");
@@ -392,6 +417,8 @@ function dispatchPortalRequest(action, payload) {
       return { success: true, service: "Portal Kependudukan Bridge", version: "2.0.0" };
     case "publicData":
       return getPortalPublicData(payload.category || "");
+    case "adminData":
+      return portalGetAdminData_(payload.sessionToken, payload.category || "");
     case "login":
       return portalLogin_(payload.username, payload.password);
     case "logout":
