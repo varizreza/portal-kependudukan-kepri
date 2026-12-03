@@ -1070,7 +1070,7 @@
       '<div id="headerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:image">＋ Baris gambar</button></div></section>' +
       '<section class="layout-editor-section"><div class="layout-section-heading"><div><b>Footer laporan</b><small>Catatan, sumber, tanggal, atau blok tanda tangan</small></div><button type="button" class="btn btn-ghost btn-small" data-layout-reset="footer">Kosongkan</button></div>' +
       '<div id="footerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:image">＋ Baris gambar</button></div></section>' +
-      '</div><p class="layout-storage-note">Pengaturan disimpan otomatis di browser/perangkat ini. Maksimal 12 baris per bagian dan gambar 250 KB per baris. Saat PDF dicetak, header/footer akan diulang pada setiap halaman.</p>';
+      '</div><p class="layout-storage-note">Pengaturan disimpan otomatis di browser/perangkat ini. Maksimal 8 baris per bagian dan gambar 250 KB per baris. Saat PDF dicetak, header/footer akan diulang pada setiap halaman.</p>';
     controls.insertAdjacentElement("afterend", layoutEditor);
     loadReportLayout();
     renderReportLayoutEditor();
@@ -1259,7 +1259,7 @@
       const saved = JSON.parse(localStorage.getItem(REPORT_LAYOUT_KEY) || "{}");
       ["header", "footer"].forEach(function (section) {
         const source = Array.isArray(saved[section]) ? saved[section] : [];
-        state.layout[section] = source.slice(0, 12).map(function (item) {
+        state.layout[section] = source.slice(0, 8).map(function (item) {
           const type = item && item.type === "image" ? "image" : "text";
           const src = String(item && item.src || "");
           return {
@@ -1305,7 +1305,7 @@
       let fields;
       if (row.type === "image") {
         fields = '<div class="layout-fields">' +
-          '<label class="layout-wide">Gambar (PNG/JPG/WebP · maks. 250 KB)' +
+          '<label class="layout-wide">Gambar (PNG/JPG/WebP · maks. 150 KB)' +
           '<input type="file" accept="image/png,image/jpeg,image/webp" data-layout-image="' + section + '" data-row-index="' + index + '"></label>' +
           '<label>Lebar (%)<input type="number" min="10" max="100" value="' + row.width + '" data-layout-field="width" data-layout-section="' + section + '" data-row-index="' + index + '"></label>' +
           '<label>Perataan<select data-layout-field="align" data-layout-section="' + section + '" data-row-index="' + index + '">' + align + '</select></label></div>' +
@@ -1363,7 +1363,7 @@
         const parts = add.getAttribute("data-add-layout-row").split(":");
         const section = parts[0] === "footer" ? "footer" : "header";
         const type = parts[1] === "image" ? "image" : "text";
-        if (state.layout[section].length >= 12) { notify("Maksimal 12 baris per bagian."); return; }
+        if (state.layout[section].length >= 8) { notify("Maksimal 8 baris per bagian."); return; }
         state.layout[section].push({ type: type, text: "", src: "", align: "left", fontSize: 11, bold: true, width: 30 });
         renderLayoutEditorSection(section);
         saveReportLayout();
@@ -1419,7 +1419,19 @@
 
     editor.addEventListener("change", function (event) {
       const target = event.target;
-      if (target.matches("[data-layout-image]")) {
+      if (target.matches("[data-layout-field]")) {
+        const section = target.getAttribute("data-layout-section");
+        const index = Number(target.getAttribute("data-row-index"));
+        const row = state.layout[section] && state.layout[section][index];
+        if (!row) return;
+        const field = target.getAttribute("data-layout-field");
+        let value = field === "bold" ? target.checked : target.value;
+        if (field === "fontSize") value = Math.max(8, Math.min(36, Number(value) || 11));
+        if (field === "width") value = Math.max(10, Math.min(100, Number(value) || 30));
+        row[field] = value;
+        saveReportLayout();
+        refreshReportLayoutPreview();
+      } else if (target.matches("[data-layout-image]")) {
         const section = target.getAttribute("data-layout-image");
         const index = Number(target.getAttribute("data-row-index"));
         const row = state.layout[section] && state.layout[section][index];
