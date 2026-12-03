@@ -364,14 +364,13 @@ function portalBulkImport_(token, category, rows) {
     if (!sheet) throw new Error("Sheet " + schema.sheet + " belum tersedia. Jalankan setupPortalSheets().");
     let nextId = portalNextId_(sheet);
     const values = normalized.map(function (record) {
-      return schema.keys.map(function (key) {
+      const row = schema.keys.map(function (key) {
         if (key === "id") return nextId;
         return record[key] === undefined ? "" : record[key];
-      }).map(function (cell, index) {
-        return index === 0 ? cell : cell;
       });
+      nextId++;
+      return row;
     });
-    values.forEach(function () { nextId++; });
     sheet.getRange(sheet.getLastRow() + 1, 1, values.length, schema.keys.length).setValues(values);
     return { success: true, count: values.length };
   } finally {
