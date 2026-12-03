@@ -360,6 +360,55 @@
     reader.onerror = function () { $("fileError").textContent = "Logo gagal dibaca."; };
     reader.readAsDataURL(file);
   }
+
+  window.PortalReport = {
+    loadRows: function (rows, headers, fileName, title, period, sourceNote) {
+      if (!Array.isArray(rows) || !rows.length) throw new Error("Tidak ada data modul yang dapat dimasukkan ke Report Generator.");
+      if (!Array.isArray(headers) || !headers.length) throw new Error("Kolom laporan tidak tersedia.");
+      state.rows = rows.map(function (row) {
+        const copy = {};
+        headers.forEach(function (header) { copy[header] = row[header] == null ? "" : row[header]; });
+        return copy;
+      });
+      state.headers = headers.slice();
+      state.file = { name: String(fileName || "data-modul-kependudukan") };
+      state.workbook = null;
+      state.reportRows = [];
+      state.reportHeaders = [];
+      $("fileInfo").hidden = false;
+      $("fileInfo").textContent = state.file.name + " · " + nf.format(state.rows.length) + " baris · sumber data modul";
+      $("sheetArea").hidden = true;
+      $("headerArea").hidden = true;
+      $("fileError").textContent = "";
+      $("groupBy").innerHTML = '<option value="">Pilih kolom</option>' + headers.map(function (h) {
+        return '<option value="' + esc(h) + '">' + esc(h) + '</option>';
+      }).join("");
+      $("measureBy").innerHTML = headers.filter(function (h) {
+        return state.rows.some(function (row) { return parseNumber(row[h]) !== null; });
+      }).map(function (h) {
+        return '<option value="' + esc(h) + '">' + esc(h) + '</option>';
+      }).join("");
+      $("groupBy").disabled = false;
+      $("measureBy").disabled = !$("measureBy").options.length;
+      if (headers.includes("Wilayah")) $("groupBy").value = "Wilayah";
+      const numericHeader = headers.find(function (h) {
+        return !["Tahun","Semester","Kode Wilayah","Wilayah"].includes(h) &&
+          state.rows.some(function (row) { return parseNumber(row[h]) !== null; });
+      });
+      if (numericHeader) $("measureBy").value = numericHeader;
+      $("columnChecks").innerHTML = headers.map(function (h) {
+        return '<label><input type="checkbox" value="' + esc(h) + '" checked> ' + esc(h) + '</label>';
+      }).join("");
+      updateFilterColumns();
+      $("reportTitle").value = title || "DATA AGREGAT KEPENDUDUKAN";
+      $("period").value = period || "";
+      $("sourceNote").value = sourceNote || ("Sumber: " + state.file.name);
+      $("reportMode").value = "aggregate";
+      $("previewPanel").hidden = true;
+      $("previewBtn").disabled = false;
+    }
+  };
+
   function bind() {
     injectControls();
     $("fileInput").addEventListener("change", loadSelectedFile);
