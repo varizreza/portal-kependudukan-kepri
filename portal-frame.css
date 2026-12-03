@@ -1,0 +1,33 @@
+
+.portal-connect-panel{max-width:790px;margin:14px auto;padding:25px}
+.portal-connect-icon{width:43px;height:43px;border-radius:12px;background:#e8f2f2;color:#237d78;display:grid;place-items:center;font-size:22px;margin-bottom:13px}
+.portal-connect-copy h2{font-size:15px;margin:0 0 6px}
+.portal-connect-copy p{font-size:11px;color:#748995;line-height:1.65;margin:0 0 16px}
+#portalConnectForm{display:grid;gap:8px}
+#portalConnectForm>label{font-size:10px;font-weight:750;color:#526a77}
+#portalAppUrl{width:100%;border:1px solid #dce5e9;border-radius:8px;padding:11px 12px;color:#2c4b5b;font-size:11px;min-width:0}
+#portalAppUrl:focus{outline:none;border-color:#4c9d99;box-shadow:0 0 0 3px #168c8712}
+.portal-connect-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+.portal-connect-help{font-size:9px;color:#82929a;line-height:1.55;margin:3px 0 0}
+.portal-connect-error{font-size:10px;color:#b43d3d;margin:0;min-height:0}
+.portal-frame-panel{background:#fff;border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:0 3px 12px rgba(21,57,72,.04)}
+.portal-frame-toolbar{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:#fbfcfc}
+.portal-frame-state{display:flex;align-items:center;gap:8px;color:#607984;font-size:9px;line-height:1.4}
+.portal-state-dot{width:7px;height:7px;border-radius:50%;background:#54b88c;flex:none}
+.portal-frame-actions{display:flex;gap:5px;flex-wrap:wrap}
+.portal-frame-panel iframe{display:block;width:100%;height:calc(100vh - 190px);min-height:690px;border:0;background:#f4f7f8}
+.portal-preservation-note{display:flex;align-items:flex-start;gap:9px;margin:14px 2px 0;color:#718590}
+.portal-preservation-note>span{font-size:15px;color:#438b87}
+.portal-preservation-note p{font-size:9px;line-height:1.6;margin:0}
+@media(max-width:760px){
+  .portal-connect-panel{padding:18px}
+  .portal-frame-toolbar{align-items:flex-start;flex-direction:column}
+  .portal-frame-actions{width:100%}
+  .portal-frame-actions .btn{flex:1}
+  .portal-frame-panel iframe{height:calc(100vh - 205px);min-height:650px}
+}
+@media(max-width:430px){
+  .portal-connect-actions{flex-direction:column}
+  .portal-connect-actions .btn{width:100%}
+  .portal-frame-actions .btn{font-size:9px;padding:7px 8px}
+}
