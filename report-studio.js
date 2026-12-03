@@ -1038,7 +1038,8 @@
   }
   function injectControls() {
     if (!$("fileInput") || !$("previewBtn") || $("reportAdvancedControls")) return;
-    const formGrid = document.querySelector("#page-reports .form-grid");
+    const reportTitleInput = $("reportTitle");
+    const formGrid = reportTitleInput ? reportTitleInput.closest(".form-grid") : null;
     if (!formGrid) return;
     const controls = document.createElement("div");
     controls.id = "reportAdvancedControls";
