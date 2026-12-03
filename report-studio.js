@@ -7,8 +7,9 @@
   let xlsxLoaderPromise = null;
   const XLSX_CDN_URL = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
   const SAVED_DB_NAME = "portal-kepri-report-studio";
-  const SAVED_DB_VERSION = 1;
+  const SAVED_DB_VERSION = 2;
   const SAVED_STORE_NAME = "districtFiles";
+  const SAVED_BLOB_STORE_NAME = "originalFiles";
   const LAST_DATASET_KEY = "portal_kepri_report_last_dataset_v1";
   let savedDbPromise = null;
   let savedRecordsCache = [];
@@ -19,12 +20,37 @@
 
     savedDbPromise = new Promise(function (resolve, reject) {
       const request = indexedDB.open(SAVED_DB_NAME, SAVED_DB_VERSION);
-      request.onupgradeneeded = function () {
+      request.onupgradeneeded = function (event) {
         const db = request.result;
+        let store;
         if (!db.objectStoreNames.contains(SAVED_STORE_NAME)) {
-          const store = db.createObjectStore(SAVED_STORE_NAME, { keyPath: "id" });
+          store = db.createObjectStore(SAVED_STORE_NAME, { keyPath: "id" });
           store.createIndex("datasetKey", "datasetKey", { unique: false });
           store.createIndex("importedAt", "importedAt", { unique: false });
+        } else {
+          store = request.transaction.objectStore(SAVED_STORE_NAME);
+        }
+        let blobStore;
+        if (!db.objectStoreNames.contains(SAVED_BLOB_STORE_NAME)) {
+          blobStore = db.createObjectStore(SAVED_BLOB_STORE_NAME, { keyPath: "id" });
+        } else {
+          blobStore = request.transaction.objectStore(SAVED_BLOB_STORE_NAME);
+        }
+
+        // Migrasi aman untuk record versi lama yang menyimpan Blob pada satu object store.
+        if (event.oldVersion > 0 && event.oldVersion < 2) {
+          const cursorRequest = store.openCursor();
+          cursorRequest.onsuccess = function () {
+            const cursor = cursorRequest.result;
+            if (!cursor) return;
+            const value = cursor.value;
+            if (value && value.originalBlob) {
+              blobStore.put({ id: value.id, blob: value.originalBlob, sourceFileName: value.sourceFileName });
+              delete value.originalBlob;
+              cursor.update(value);
+            }
+            cursor.continue();
+          };
         }
       };
       request.onsuccess = function () {
@@ -93,10 +119,20 @@
 
   async function saveImportedRecords(records) {
     const db = await openSavedDatabase();
-    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const transaction = db.transaction([SAVED_STORE_NAME, SAVED_BLOB_STORE_NAME], "readwrite");
     const done = transactionDone(transaction);
     const store = transaction.objectStore(SAVED_STORE_NAME);
-    records.forEach(function (record) { store.put(record); });
+    const blobStore = transaction.objectStore(SAVED_BLOB_STORE_NAME);
+    records.forEach(function (record) {
+      const metadata = Object.assign({}, record);
+      delete metadata.originalBlob;
+      store.put(metadata);
+      blobStore.put({
+        id: record.id,
+        blob: record.originalBlob,
+        sourceFileName: record.sourceFileName
+      });
+    });
     await done;
 
     try {
@@ -108,13 +144,15 @@
 
   async function deleteSavedRecordsByDataset(datasetKey) {
     const db = await openSavedDatabase();
-    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const transaction = db.transaction([SAVED_STORE_NAME, SAVED_BLOB_STORE_NAME], "readwrite");
     const done = transactionDone(transaction);
     const store = transaction.objectStore(SAVED_STORE_NAME);
+    const blobStore = transaction.objectStore(SAVED_BLOB_STORE_NAME);
     const request = store.index("datasetKey").openCursor(IDBKeyRange.only(datasetKey));
     request.onsuccess = function () {
       const cursor = request.result;
       if (cursor) {
+        blobStore.delete(cursor.value.id);
         cursor.delete();
         cursor.continue();
       }
@@ -124,10 +162,25 @@
 
   async function deleteSavedRecord(id) {
     const db = await openSavedDatabase();
-    const transaction = db.transaction(SAVED_STORE_NAME, "readwrite");
+    const transaction = db.transaction([SAVED_STORE_NAME, SAVED_BLOB_STORE_NAME], "readwrite");
     const done = transactionDone(transaction);
     transaction.objectStore(SAVED_STORE_NAME).delete(id);
+    transaction.objectStore(SAVED_BLOB_STORE_NAME).delete(id);
     await done;
+  }
+
+  async function getSavedOriginalBlob(id) {
+    const db = await openSavedDatabase();
+    return new Promise(function (resolve, reject) {
+      const transaction = db.transaction(SAVED_BLOB_STORE_NAME, "readonly");
+      const request = transaction.objectStore(SAVED_BLOB_STORE_NAME).get(id);
+      request.onsuccess = function () {
+        resolve(request.result ? request.result.blob : null);
+      };
+      request.onerror = function () {
+        reject(request.error || new Error("File asli gagal dibaca dari penyimpanan."));
+      };
+    });
   }
 
   function formatBytes(bytes) {
@@ -313,15 +366,21 @@
     }
   }
 
-  function downloadOriginalFile(recordId) {
+  async function downloadOriginalFile(recordId) {
     const record = savedRecordsCache.find(function (item) { return item.id === recordId; });
-    if (!record || !record.originalBlob) return;
-    const url = URL.createObjectURL(record.originalBlob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = record.sourceFileName || "data-kependudukan.xlsx";
-    link.click();
-    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    if (!record) return;
+    try {
+      const blob = await getSavedOriginalBlob(recordId);
+      if (!blob) throw new Error("File asli tidak ditemukan. Data terstruktur masih dapat digunakan untuk laporan.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = record.sourceFileName || "data-kependudukan.xlsx";
+      link.click();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    } catch (error) {
+      notify(error.message || "File asli gagal diunduh.");
+    }
   }
 
   function clearCurrentDatasetView() {
