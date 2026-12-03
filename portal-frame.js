@@ -1,138 +1,179 @@
 (function () {
   "use strict";
-  const KEY = "portal_kepri_apps_script_webapp_url_v1";
-  const $ = function (id) { return document.getElementById(id); };
-  let activeUrl = "";
 
-  function readSavedUrl() {
-    try { return localStorage.getItem(KEY) || ""; }
+  const STORAGE_KEY = "portal_kepri_apps_script_webapp_url_v1";
+  const MESSAGE_CHANNEL = "PORTAL_KEPRI_PWA";
+  const PWA_ORIGIN = "https://varizreza.github.io";
+  const $ = function (id) { return document.getElementById(id); };
+
+  let activeUrl = "";
+  let currentPage = "dashboard";
+
+  function safeStorageGet() {
+    try { return localStorage.getItem(STORAGE_KEY) || ""; }
     catch (error) { return ""; }
   }
-  function saveUrl(url) {
-    try { localStorage.setItem(KEY, url); }
-    catch (error) { /* Private browsing may block storage; current session still works. */ }
+  function safeStorageSet(value) {
+    try { localStorage.setItem(STORAGE_KEY, value); }
+    catch (error) { /* Current page can still run when browser storage is disabled. */ }
   }
-  function removeSavedUrl() {
-    try { localStorage.removeItem(KEY); } catch (error) {}
-  }
-  function validateUrl(value) {
+  function validateAppsScriptUrl(value) {
     let url;
     try { url = new URL(String(value || "").trim()); }
-    catch (error) { throw new Error("URL belum valid. Salin URL Web App dari Apps Script."); }
+    catch (error) { throw new Error("URL Web App belum valid. Salin alamat dari Apps Script → Deploy → Manage deployments."); }
 
     if (url.protocol !== "https:" ||
         url.hostname !== "script.google.com" ||
         !/^\/macros\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(url.pathname)) {
       throw new Error("Gunakan URL Web App Apps Script yang berakhiran /macros/s/ID_DEPLOYMENT/exec.");
     }
+    url.hash = "";
     return url.toString();
   }
-  function setStatus(message, connected) {
-    const label = $("portalFrameStatus");
-    if (label) label.textContent = message;
-    const settings = $("portalSettingsStatus");
-    if (settings) settings.textContent = connected ? "URL tersimpan" : "Belum dikonfigurasi";
-  }
-  function setFullscreenMode(active) {
-    document.body.classList.toggle("portal-fullscreen", !!active);
-  }
-  function showConnectionForm(message) {
-    setFullscreenMode(false);
-    if ($("portalSetupPanel")) $("portalSetupPanel").hidden = false;
-    if ($("portalFramePanel")) $("portalFramePanel").hidden = true;
-    if ($("portalConnectError")) $("portalConnectError").textContent = message || "";
-    if ($("portalAppUrl")) $("portalAppUrl").value = activeUrl || readSavedUrl();
-  }
-  function openPortal(url) {
-    activeUrl = url;
-    saveUrl(url);
-    setFullscreenMode(true);
-    const frame = $("portalAppFrame");
-    const panel = $("portalFramePanel");
-    const form = $("portalSetupPanel");
-    if (!frame || !panel || !form) return;
-
-    form.hidden = true;
-    panel.hidden = false;
-    setStatus("Menghubungkan ke aplikasi Google Apps Script…", true);
-    frame.src = url;
-  }
-  function init() {
-    // Navigasi utama berpindah antara Portal Utama dan Report Studio.
-    document.addEventListener("click", function (event) {
-      const nav = event.target.closest("[data-page], [data-open]");
-      if (!nav) return;
-      const target = nav.dataset.page || nav.dataset.open;
-      if (target === "dashboard" && activeUrl) setFullscreenMode(true);
-      else if (target && target !== "dashboard") setFullscreenMode(false);
+  function activatePage(name) {
+    currentPage = name;
+    document.querySelectorAll(".page").forEach(function (page) {
+      page.classList.toggle("active", page.id === "page-" + name);
     });
-    const form = $("portalConnectForm");
-    const saved = readSavedUrl();
-    if ($("portalAppUrl")) $("portalAppUrl").value = saved;
+    document.body.classList.toggle("portal-report-mode", name === "reports");
+    document.body.classList.toggle("portal-settings-mode", name === "settings");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function showSetupError(message) {
+    const node = $("portalConnectError");
+    if (node) node.textContent = message || "";
+  }
+  function showSettingsError(message) {
+    const node = $("pwaSettingsError");
+    if (node) node.textContent = message || "";
+  }
+  function renderPortal(url) {
+    const frame = $("portalAppFrame");
+    if (!frame) return;
+    activeUrl = url;
+    safeStorageSet(url);
+    activatePage("dashboard");
+    if ($("portalSetupPanel")) $("portalSetupPanel").hidden = true;
+    if ($("portalFramePanel")) $("portalFramePanel").hidden = false;
+    if (frame.getAttribute("src") !== url) frame.src = url;
+  }
+  function openInitialSetup(message) {
+    activeUrl = "";
+    if ($("portalFramePanel")) $("portalFramePanel").hidden = true;
+    if ($("portalSetupPanel")) $("portalSetupPanel").hidden = false;
+    if ($("portalAppUrl")) $("portalAppUrl").value = "";
+    showSetupError(message || "");
+    activatePage("dashboard");
+  }
+  function openSettingsFromAdmin() {
+    if (!activeUrl) {
+      openInitialSetup("Alamat aplikasi belum dikonfigurasi. Masukkan URL Web App untuk melanjutkan.");
+      return;
+    }
+    if ($("pwaSettingsUrl")) $("pwaSettingsUrl").value = activeUrl;
+    showSettingsError("");
+    activatePage("settings");
+  }
+  function openReportStudioFromAdmin() {
+    if (!activeUrl) return;
+    activatePage("reports");
+  }
+  function returnToPortal() {
+    if (!activeUrl) return openInitialSetup("");
+    activatePage("dashboard");
+  }
+  function isAppsScriptOrigin(origin) {
+    try {
+      const url = new URL(origin);
+      if (url.protocol !== "https:") return false;
+      const host = url.hostname.toLowerCase();
+      return host === "script.google.com" ||
+        host === "script.googleusercontent.com" ||
+        host.endsWith(".script.googleusercontent.com");
+    } catch (error) {
+      return false;
+    }
+  }
+  function onAppsScriptMessage(event) {
+    const frame = $("portalAppFrame");
+    if (!frame || event.source !== frame.contentWindow || !isAppsScriptOrigin(event.origin)) return;
 
-    if (form) {
-      form.addEventListener("submit", function (event) {
+    const message = event.data;
+    if (!message || message.channel !== MESSAGE_CHANNEL) return;
+
+    // Pesan ini hanya mengubah tampilan PWA. Data atau token admin tidak pernah dikirim.
+    if (message.type === "OPEN_REPORT_STUDIO") openReportStudioFromAdmin();
+    else if (message.type === "OPEN_PWA_SETTINGS") openSettingsFromAdmin();
+    else if (message.type === "RETURN_TO_PORTAL") returnToPortal();
+  }
+
+  function bind() {
+    const initialForm = $("portalConnectForm");
+    if (initialForm) {
+      initialForm.addEventListener("submit", function (event) {
         event.preventDefault();
-        if ($("portalConnectError")) $("portalConnectError").textContent = "";
+        showSetupError("");
         try {
-          const url = validateUrl($("portalAppUrl").value);
-          openPortal(url);
+          const url = validateAppsScriptUrl($("portalAppUrl").value);
+          renderPortal(url);
         } catch (error) {
-          if ($("portalConnectError")) $("portalConnectError").textContent = error.message;
+          showSetupError(error.message);
         }
       });
     }
 
+    const settingsForm = $("pwaSettingsForm");
+    if (settingsForm) {
+      settingsForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        showSettingsError("");
+        try {
+          const url = validateAppsScriptUrl($("pwaSettingsUrl").value);
+          renderPortal(url);
+        } catch (error) {
+          showSettingsError(error.message);
+        }
+      });
+    }
+
+    if ($("pwaSettingsCancel")) $("pwaSettingsCancel").addEventListener("click", returnToPortal);
+    if ($("settingsBackToPortal")) $("settingsBackToPortal").addEventListener("click", returnToPortal);
+    if ($("reportBackToPortal")) $("reportBackToPortal").addEventListener("click", returnToPortal);
+
     const frame = $("portalAppFrame");
     if (frame) {
       frame.addEventListener("load", function () {
-        if (!activeUrl) return;
-        setStatus("Halaman aplikasi sumber telah dimuat. Login dan data mengikuti Apps Script.", true);
+        // Parent only marks that the source app has loaded; no admin state is inferred from iframe visibility.
+        frame.dataset.loaded = "true";
       });
     }
 
-    if ($("portalReloadButton")) {
-      $("portalReloadButton").addEventListener("click", function () {
-        if (!activeUrl || !frame) return;
-        setStatus("Memuat ulang aplikasi sumber…", true);
-        frame.src = activeUrl;
-      });
-    }
+    window.addEventListener("message", onAppsScriptMessage);
 
-    if ($("portalOpenNewTab")) {
-      $("portalOpenNewTab").addEventListener("click", function () {
-        if (activeUrl) window.open(activeUrl, "_blank", "noopener,noreferrer");
-      });
-    }
-
-    if ($("portalChangeUrl")) {
-      $("portalChangeUrl").addEventListener("click", function () {
-        showConnectionForm("");
-      });
-    }
-
+    const saved = safeStorageGet();
     if (saved) {
-      try { openPortal(validateUrl(saved)); }
-      catch (error) { removeSavedUrl(); showConnectionForm(error.message); }
+      try { renderPortal(validateAppsScriptUrl(saved)); }
+      catch (error) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (ignore) {}
+        openInitialSetup(error.message);
+      }
     } else {
-      showConnectionForm("");
+      openInitialSetup("");
     }
   }
 
   window.PortalFrame = {
-    getUrl: function () { return activeUrl || readSavedUrl(); },
-    open: function (value) {
-      const url = validateUrl(value);
-      openPortal(url);
-      return url;
+    open: function (url) {
+      renderPortal(validateAppsScriptUrl(url));
+      return true;
     },
-    clear: function () {
-      removeSavedUrl();
-      activeUrl = "";
-      showConnectionForm("");
-    }
+    openReportStudio: openReportStudioFromAdmin,
+    openSettings: openSettingsFromAdmin,
+    returnToPortal: returnToPortal,
+    getUrl: function () { return activeUrl || safeStorageGet(); },
+    currentPage: function () { return currentPage; }
   };
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
 })();
