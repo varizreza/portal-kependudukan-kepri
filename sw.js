@@ -1,4 +1,4 @@
-const CACHE_NAME = "portal-kepri-shell-v2";
+const CACHE_NAME = "portal-kepri-shell-v3";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./enhancements.css", "./app.js", "./data-schema.js", "./modules.js", "./report-studio.js", "./bridge-client.js", "./bridge.css", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", function (event) {
