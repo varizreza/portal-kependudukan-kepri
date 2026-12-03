@@ -61,6 +61,22 @@
           <div class="notice notice-success"><b>✓</b><div><strong>Privasi file</strong><p>File yang dipilih diproses di browser. File tidak dikirim ke GitHub atau server. Gunakan data yang telah disamarkan untuk pengujian.</p></div></div>
           <div class="work-grid">
             <div class="work-main">
+              <section class="panel admin-source-panel" id="adminSourcePanel">
+                <div class="panel-title"><span class="step">00</span><div><h2>Ambil data dari Menu Admin</h2><p>Gunakan data yang sudah diimport ke Spreadsheet. Tidak perlu mengunggah atau menyimpan ulang file Excel/CSV.</p></div></div>
+                <div class="notice notice-info admin-source-notice" id="adminSourceStatus" role="status">Hubungkan melalui Menu Admin untuk membaca data yang sudah tersedia di Spreadsheet.</div>
+                <div class="form-grid admin-source-grid">
+                  <label>Kategori data<select id="adminSourceCategory">
+                    <option value="penduduk">Agregat Penduduk</option><option value="ktp">KTP-el</option><option value="kk">Kartu Keluarga</option><option value="kelahiran">Akta Kelahiran</option><option value="kia">Kartu Identitas Anak</option><option value="pendidikan">Pendidikan Terakhir</option><option value="usiasekolah">Usia Sekolah</option><option value="perkawinan">Status Perkawinan</option><option value="umur">Struktur Umur</option>
+                  </select></label>
+                  <label>Tahun data<select id="adminSourceYear"><option value="">Pilih tahun</option></select></label>
+                  <label>Semester data<select id="adminSourceSemester"><option value="">Pilih semester</option></select></label>
+                  <label id="adminSourceAgeRangeWrap" hidden>Rentang usia akta<select id="adminSourceAgeRange"><option value="">Semua Usia</option><option value="Semua Usia">Semua Usia</option><option value="0-1 Tahun">0-1 Tahun</option><option value="0-4 Tahun">0-4 Tahun</option><option value="0-5 Tahun">0-5 Tahun</option><option value="0-17 Tahun">0-17 Tahun</option></select></label>
+                </div>
+                <div class="admin-source-actions">
+                  <button type="button" class="btn btn-primary" id="loadAdminSourceBtn" disabled>Ambil data dari Admin</button>
+                  <span class="storage-status">Sumber baca-saja · Data tetap berada di Spreadsheet Admin</span>
+                </div>
+              </section>
               <section class="panel saved-datasets-panel" id="savedDatasetPanel">
                 <div class="panel-title"><span class="step">00</span><div><h2>Dataset tersimpan di perangkat</h2><p>File yang pernah diunggah disimpan pada browser ini dan dapat digunakan kembali tanpa unggah ulang.</p></div></div>
                 <div class="saved-dataset-controls">
