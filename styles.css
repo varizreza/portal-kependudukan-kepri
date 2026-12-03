@@ -26,3 +26,13 @@
   .saved-file-row{align-items:flex-start;flex-direction:column}
   .saved-file-actions{width:100%}
 }
+
+/* Report Studio: direct read-only source from Apps Script Admin */
+.admin-source-panel{display:grid;gap:12px;border-color:#d8e7ee}
+.admin-source-notice{margin:0;font-size:10px;line-height:1.55}
+.admin-source-grid{margin-top:2px}
+.admin-source-grid select{min-width:0;width:100%;border:1px solid #dce5e9;border-radius:8px;padding:9px 10px;background:#fff;color:#304c5a;font-size:10px}
+.admin-source-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-source-actions .storage-status{margin:0}
+.admin-source-panel .error{background:#fff2f0;border:1px solid #ffd9d4;border-radius:8px;padding:9px 10px}
+@media(max-width:680px){.admin-source-actions{align-items:stretch;flex-direction:column}.admin-source-actions .btn{width:100%}}
