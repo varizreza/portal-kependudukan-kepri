@@ -99,13 +99,14 @@
     activatePage("dashboard");
   }
   function openSettingsFromAdmin() {
-    if (!activeUrl) {
+    if (!recoverActiveUrl()) {
       openInitialSetup("Alamat aplikasi belum dikonfigurasi. Masukkan URL Web App untuk melanjutkan.");
-      return;
+      return false;
     }
     if ($("pwaSettingsUrl")) $("pwaSettingsUrl").value = activeUrl;
     showSettingsError("");
     activatePage("settings");
+    return true;
   }
   function recoverActiveUrl() {
     if (activeUrl) return true;
@@ -168,40 +169,49 @@
     return false;
   }
 
-  function onAppsScriptMessage(event) {
-    if (!isAppsScriptOrigin(event.origin)) return;
+  const handledBridgeRequests = Object.create(null);
 
+  function onAppsScriptMessage(event) {
     const message = event.data;
     if (!message || message.channel !== MESSAGE_CHANNEL) return;
 
-    // Apps Script HTMLService dapat memakai frame perantara Google.
-    // Validasi origin dilakukan di sini; pembatasan event.source ke iframe langsung
-    // sengaja tidak dipakai karena dapat menolak frame internal HtmlService.
-    let action = "IGNORED";
-    if (message.type === "OPEN_REPORT_STUDIO") {
-      action = "OPEN_REPORT_STUDIO";
-      openReportStudioFromAdmin();
-    } else if (message.type === "OPEN_PWA_SETTINGS") {
-      action = "OPEN_PWA_SETTINGS";
-      openSettingsFromAdmin();
-    } else if (message.type === "RETURN_TO_PORTAL") {
-      action = "RETURN_TO_PORTAL";
-      returnToPortal();
-    }
+    const allowed = ["OPEN_REPORT_STUDIO", "OPEN_PWA_SETTINGS", "RETURN_TO_PORTAL"];
+    if (allowed.indexOf(message.type) === -1) return;
 
-    // Konfirmasi kecil ke iframe pengirim agar tombol tidak tampak seperti tidak merespons.
-    if (action !== "IGNORED" && event.source && typeof event.source.postMessage === "function") {
+    const requestId = String(message.requestId || "");
+    if (requestId && handledBridgeRequests[requestId]) return;
+    if (requestId) handledBridgeRequests[requestId] = true;
+
+    function acknowledge(success, errorText) {
+      if (!event.source || typeof event.source.postMessage !== "function") return;
       try {
         event.source.postMessage({
           channel: MESSAGE_CHANNEL,
           type: "PWA_TOOL_ACK",
-          action: action,
-          requestId: message.requestId || ""
-        }, event.origin);
+          action: message.type,
+          requestId: requestId,
+          success: success !== false,
+          error: errorText || ""
+        }, "*");
       } catch (error) {
-        // Navigasi PWA tetap berjalan walau iframe pengirim tidak menerima ACK.
+        // Navigasi tetap dilakukan meskipun frame Apps Script tidak menerima ACK.
       }
     }
+
+    if (message.type === "OPEN_REPORT_STUDIO") {
+      openReportStudioFromAdmin().then(function (success) {
+        acknowledge(success !== false, success === false ? "Report Studio gagal dibuka. Periksa URL portal dan pemuatan modul." : "");
+      });
+      return;
+    }
+
+    if (message.type === "OPEN_PWA_SETTINGS") {
+      acknowledge(openSettingsFromAdmin());
+      return;
+    }
+
+    returnToPortal();
+    acknowledge(true);
   }
 
   function bind() {
