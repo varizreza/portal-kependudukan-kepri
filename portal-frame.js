@@ -121,11 +121,7 @@
   }
 
   function openReportStudioFromAdmin() {
-    if (!recoverActiveUrl()) {
-      showShellMessage("Portal belum terhubung. Buka ulang PWA dan pastikan URL Apps Script sudah disimpan.");
-      return Promise.resolve(false);
-    }
-
+    // Report Studio bekerja lokal di browser; tidak mensyaratkan iframe Apps Script aktif.
     showShellMessage("Membuka Report Studio...");
     return ensureReportStudioLoaded()
       .then(function () {
@@ -267,6 +263,25 @@
     } else {
       openInitialSetup("");
     }
+
+    // Deep link dipakai oleh tombol Admin Apps Script sebagai fallback
+    // ketika komunikasi postMessage terhalang frame perantara Google.
+    let requestedTool = "";
+    try {
+      const params = new URLSearchParams(window.location.search);
+      requestedTool = params.get("pwaTool") || "";
+      if (requestedTool) {
+        params.delete("pwaTool");
+        const query = params.toString();
+        const cleanUrl = window.location.pathname + (query ? "?" + query : "") + window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    } catch (error) {
+      requestedTool = "";
+    }
+
+    if (requestedTool === "reports") openReportStudioFromAdmin();
+    else if (requestedTool === "settings") openSettingsFromAdmin();
   }
 
   window.PortalFrame = {
