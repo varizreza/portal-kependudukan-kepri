@@ -129,6 +129,14 @@
     $("moduleYear").innerHTML = '<option value="">Semua tahun</option>' + years.map(function (year) {
       return '<option value="' + esc(year) + '">' + esc(year) + "</option>";
     }).join("");
+    if (years.length) {
+      const latestYear = years[years.length - 1];
+      $("moduleYear").value = latestYear;
+      const semesters = Array.from(new Set(state.records.filter(function (row) {
+        return String(row.tahun) === latestYear;
+      }).map(function (row) { return String(row.semester || ""); }).filter(Boolean))).sort();
+      if (semesters.length) $("moduleSemester").value = semesters[semesters.length - 1];
+    }
     const metricFields = state.fields.filter(function (field) { return isNumericField(field[0]); });
     $("moduleMetric").innerHTML = metricFields.map(function (field) {
       return '<option value="' + esc(field[0]) + '">' + esc(field[1]) + "</option>";
