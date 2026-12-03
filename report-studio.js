@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "", adminSource: null, adminSourcePending: null, layout: { header: [], footer: [] } };
+  const state = { rows: [], headers: [], file: null, importFiles: [], workbooks: [], reportRows: [], reportHeaders: [], logo: "", activeDatasetKey: "", adminSource: null, adminSourcePending: null, reportHierarchy: null, layout: { header: [], footer: [] } };
   const nf = new Intl.NumberFormat("id-ID");
   let toastTimer;
   let xlsxLoaderPromise = null;
@@ -423,15 +423,19 @@
 
   function deriveAdminRegionRows(sourceRows) {
     const rootNames = Object.create(null);
+    const districtNames = Object.create(null);
     (sourceRows || []).forEach(function (row) {
       const code = String(row.kode || row.kode_wilayah || "").replace(/\D/g, "");
-      if (code.length === 4) rootNames[code] = String(row.wilayah || row.nama_wilayah || "").trim();
+      const areaName = String(row.wilayah || row.nama_wilayah || "").trim();
+      if (code.length === 4) rootNames[code] = areaName;
+      if (code.length === 6) districtNames[code] = areaName;
     });
 
     return (sourceRows || []).map(function (sourceRow) {
       const row = Object.assign({}, sourceRow || {});
       const code = String(row.kode || row.kode_wilayah || "").replace(/\D/g, "");
       const rootCode = code.length >= 4 ? code.slice(0, 4) : "";
+      const districtCode = code.length >= 6 ? code.slice(0, 6) : "";
       let level = "Lainnya";
       if (code.length === 4) level = "Kabupaten/Kota";
       else if (code.length === 6) level = "Kecamatan";
@@ -439,8 +443,12 @@
 
       const areaName = String(row.wilayah || row.nama_wilayah || "").trim();
       const rootName = rootNames[rootCode] || (level === "Kabupaten/Kota" ? areaName : "");
+      const districtName = level === "Kecamatan" ? areaName :
+        (level === "Desa/Kelurahan" ? (districtNames[districtCode] || "") : "");
       row["Kabupaten/Kota (Sumber)"] = rootName;
       row["Kode Kab/Kota (Sumber)"] = rootCode;
+      row["Kecamatan (Induk)"] = districtName;
+      row["Kode Kecamatan (Induk)"] = districtCode;
       row["Tingkat Wilayah"] = level;
       row["Wilayah Lengkap"] = areaName && rootName && areaName.toLocaleUpperCase("id") !== rootName.toLocaleUpperCase("id")
         ? areaName + " — " + rootName
@@ -505,6 +513,7 @@
     state.reportHeaders = [];
     state.activeDatasetKey = "";
     state.adminSource.filters = filters;
+    state.reportHierarchy = null;
 
     $("fileInfo").hidden = false;
     $("fileInfo").textContent = nf.format(rows.length) + " baris dibaca langsung dari Spreadsheet Admin · " +
@@ -1247,6 +1256,11 @@
 
       if ($("levelFilter")) $("levelFilter").value = request.level;
       if ($("aggregation")) $("aggregation").value = request.aggregation;
+      state.reportHierarchy = {
+        level: request.level,
+        region: request.region ? request.region.filter : "",
+        category: request.category
+      };
       if ($("reportMode")) $("reportMode").value = "aggregate";
       if ($("sortOrder")) $("sortOrder").value = "label-asc";
 
@@ -1522,6 +1536,147 @@
     }).join("");
     return '<div class="chart"><h3>Grafik ' + esc($("aggregation").selectedOptions[0].text) + '</h3><div class="bar-list">' + bars + "</div></div>";
   }
+
+  function hierarchyAggregateMetric(rows, metric, operation) {
+    const values = (rows || []).map(function (row) { return parseNumber(row[metric]); }).filter(function (value) { return value !== null; });
+    if (operation === "count") return rows.length;
+    if (!values.length) return 0;
+    if (operation === "average") return values.reduce(function (sum, value) { return sum + value; }, 0) / values.length;
+    if (operation === "min") return Math.min.apply(null, values);
+    if (operation === "max") return Math.max.apply(null, values);
+    return values.reduce(function (sum, value) { return sum + value; }, 0);
+  }
+
+  function hierarchyGroupRows(rows, keyFn) {
+    const map = new Map();
+    (rows || []).forEach(function (row) {
+      const key = String(keyFn(row) || "(Tidak diketahui)");
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(row);
+    });
+    return Array.from(map.entries()).sort(function (a, b) { return a[0].localeCompare(b[0], "id", { numeric: true }); });
+  }
+
+  function renderHierarchicalAdminAggregate(rows) {
+    const request = state.reportHierarchy || {};
+    const level = request.level;
+    const metric = $("measureBy").value;
+    const operation = $("aggregation").value;
+    if (!metric) throw new Error("Kolom angka untuk laporan bertingkat belum dipilih.");
+
+    const metricLabel = operation === "count" ? "Jumlah Data" :
+      operation === "share" ? "Persentase " + metric + " (%)" :
+      ({ sum: "Jumlah " + metric, average: "Rata-rata " + metric, min: "Minimum " + metric, max: "Maksimum " + metric }[operation] || metric);
+    const normalizedRows = rows.slice().sort(function (a, b) {
+      return String(a.kode || "").localeCompare(String(b.kode || ""), "id", { numeric: true });
+    });
+
+    const regionGroups = hierarchyGroupRows(normalizedRows, function (row) { return row["Kabupaten/Kota (Sumber)"] || "Kabupaten/Kota tidak diketahui"; });
+    const overallSum = hierarchyAggregateMetric(normalizedRows, metric, operation === "count" ? "sum" : "sum");
+    const totalCols = level === "Desa/Kelurahan" ? 4 : 3;
+    const headers = level === "Desa/Kelurahan"
+      ? ["No.", "Kecamatan / Desa/Kelurahan", metricLabel]
+      : ["No.", "Kecamatan", metricLabel];
+
+    const reportRows = [];
+    const html = [];
+    let number = 0;
+    let grandTotal = 0;
+    let grandValidCount = 0;
+    const sourceCount = normalizedRows.length;
+
+    regionGroups.forEach(function (regionEntry) {
+      const regionName = regionEntry[0];
+      const regionRows = regionEntry[1];
+      const regionValue = hierarchyAggregateMetric(regionRows, metric, operation);
+      grandTotal += operation === "share" ? hierarchyAggregateMetric(regionRows, metric, "sum") : regionValue;
+      grandValidCount += regionRows.filter(function (row) { return parseNumber(row[metric]) !== null; }).length;
+      html.push('<tr class="hierarchy-region-row"><th colspan="' + totalCols + '">' + esc(regionName) + '</th></tr>');
+
+      if (level === "Kecamatan") {
+        const kecGroups = hierarchyGroupRows(regionRows, function (row) { return row.wilayah || row["Wilayah Lengkap"] || row.kode; });
+        kecGroups.forEach(function (kecEntry) {
+          const name = kecEntry[0];
+          const items = kecEntry[1];
+          const rawValue = hierarchyAggregateMetric(items, metric, operation);
+          const displayValue = operation === "share" ? (overallSum ? rawValue / overallSum * 100 : 0) : rawValue;
+          number++;
+          html.push('<tr><td class="hierarchy-number">' + number + '</td><td>' + esc(name) + '</td><td class="number">' + formatMetric(displayValue, operation) + '</td></tr>');
+          const obj = { "Kabupaten/Kota": regionName, "Kecamatan": name };
+          obj[metricLabel] = displayValue;
+          obj["Jumlah Baris Sumber"] = items.length;
+          reportRows.push(obj);
+        });
+        if (regionGroups.length > 1) {
+          const subtotalValue = operation === "share" ? (overallSum ? regionValue / overallSum * 100 : 0) : regionValue;
+          html.push('<tr class="hierarchy-subtotal-row"><th colspan="2">Subtotal ' + esc(regionName) + '</th><th class="number">' + formatMetric(subtotalValue, operation) + '</th></tr>');
+          const obj = { "Kabupaten/Kota": regionName, "Kecamatan": "Subtotal Kabupaten/Kota" };
+          obj[metricLabel] = subtotalValue; obj["Jumlah Baris Sumber"] = regionRows.length; reportRows.push(obj);
+        }
+      } else {
+        const districtGroups = hierarchyGroupRows(regionRows, function (row) {
+          return row["Kecamatan (Induk)"] || "Kecamatan tidak teridentifikasi";
+        });
+        districtGroups.forEach(function (districtEntry) {
+          const districtName = districtEntry[0];
+          const villageGroups = hierarchyGroupRows(districtEntry[1], function (row) {
+            return String(row.kode || row.wilayah || "");
+          });
+          let districtValue = 0;
+          html.push('<tr class="hierarchy-district-row"><th colspan="' + totalCols + '">Kecamatan ' + esc(districtName) + '</th></tr>');
+          villageGroups.forEach(function (villageEntry) {
+            const items = villageEntry[1];
+            const first = items[0];
+            const villageName = String(first.wilayah || first["Wilayah Lengkap"] || first.kode || "").trim();
+            const rawValue = hierarchyAggregateMetric(items, metric, operation);
+            const displayValue = operation === "share" ? (overallSum ? rawValue / overallSum * 100 : 0) : rawValue;
+            districtValue += operation === "share" ? rawValue : displayValue;
+            number++;
+            html.push('<tr><td class="hierarchy-number">' + number + '</td><td>' + esc(villageName) + '</td><td class="number">' + formatMetric(displayValue, operation) + '</td></tr>');
+            const obj = { "Kabupaten/Kota": regionName, "Kecamatan": districtName, "Desa/Kelurahan": villageName };
+            obj[metricLabel] = displayValue;
+            obj["Jumlah Baris Sumber"] = items.length;
+            reportRows.push(obj);
+          });
+          const districtDisplay = operation === "share" ? (overallSum ? districtValue / overallSum * 100 : 0) :
+            (operation === "average" ? hierarchyAggregateMetric(districtEntry[1], metric, "average") :
+             operation === "min" ? hierarchyAggregateMetric(districtEntry[1], metric, "min") :
+             operation === "max" ? hierarchyAggregateMetric(districtEntry[1], metric, "max") : districtValue);
+          html.push('<tr class="hierarchy-subtotal-row"><th colspan="2">Subtotal ' + esc(districtName) + '</th><th class="number">' + formatMetric(districtDisplay, operation) + '</th></tr>');
+        });
+      }
+    });
+
+    let grandDisplay = operation === "share" ? (overallSum ? 100 : 0) :
+      operation === "average" ? (grandValidCount ? hierarchyAggregateMetric(normalizedRows, metric, "average") : 0) :
+      operation === "min" ? hierarchyAggregateMetric(normalizedRows, metric, "min") :
+      operation === "max" ? hierarchyAggregateMetric(normalizedRows, metric, "max") :
+      hierarchyAggregateMetric(normalizedRows, metric, operation);
+    html.push('<tr class="hierarchy-grand-total-row"><th colspan="2">TOTAL KESELURUHAN</th><th class="number">' + formatMetric(grandDisplay, operation) + '</th></tr>');
+
+    const grandObject = {};
+    if (level === "Kecamatan") {
+      grandObject["Kabupaten/Kota"] = "TOTAL KESELURUHAN";
+      grandObject["Kecamatan"] = "";
+    } else {
+      grandObject["Kabupaten/Kota"] = "TOTAL KESELURUHAN";
+      grandObject["Kecamatan"] = "";
+      grandObject["Desa/Kelurahan"] = "";
+    }
+    grandObject[metricLabel] = grandDisplay;
+    grandObject["Jumlah Baris Sumber"] = sourceCount;
+    reportRows.push(grandObject);
+    state.reportRows = reportRows;
+    state.reportHeaders = Object.keys(reportRows[0] || grandObject);
+
+    const table = '<div class="table-wrap"><table class="result-table hierarchical-result-table"><thead><tr>' +
+      headers.map(function (header) { return '<th>' + esc(header) + '</th>'; }).join("") +
+      '</tr></thead><tbody>' + html.join("") + '</tbody></table></div>';
+    return { table: table, chartGroups: regionGroups.map(function (entry) {
+      return { kelompok: entry[0], nilai: hierarchyAggregateMetric(entry[1], metric, operation), jumlahBaris: entry[1].length, nilaiValid: entry[1].length };
+    }) };
+  }
+
   function makeReport() {
     $("fileError").textContent = "";
     try {
@@ -1536,7 +1691,13 @@
       const period = $("period").value.trim() || "Periode belum dicantumkan";
       const organization = $("organizationName").value.trim() || "PROVINSI KEPULAUAN RIAU";
       let table = "", chart = "", groups = [];
-      if ($("reportMode").value === "aggregate") {
+      if ($("reportMode").value === "aggregate" && state.reportHierarchy &&
+          (state.reportHierarchy.level === "Kecamatan" || state.reportHierarchy.level === "Desa/Kelurahan")) {
+        const hierarchyResult = renderHierarchicalAdminAggregate(filtered);
+        table = hierarchyResult.table;
+        groups = hierarchyResult.chartGroups;
+        if ($("includeChart").checked && groups.length) chart = renderBars(groups);
+      } else if ($("reportMode").value === "aggregate") {
         groups = groupRows(filtered);
         table = renderAggregate(groups, filtered.length);
         if ($("includeChart").checked) chart = renderBars(groups);
