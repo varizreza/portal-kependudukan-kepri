@@ -22,3 +22,8 @@ The source project is deployed with anonymous web-app access so the public dashb
 ## Report Studio
 
 CSV/Excel input is processed in the browser and is not uploaded to the repository or Apps Script. Do not add source-file uploads or telemetry without a separate privacy and security review.
+
+
+## PWA settings and Report Studio
+
+The PWA has no public sidebar or external settings menu. Its URL setting and Report Studio entry points are exposed from the Apps Script Admin Panel after successful administrator login. The Apps Script page sends only a view-navigation message to the parent PWA; it never sends the admin session token or population data through that message. Privileged operations continue to be authorized by Apps Script on the server.
