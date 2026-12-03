@@ -1,59 +1,69 @@
 # Portal Kependudukan Kepri
 
-Frontend Progressive Web App untuk Portal Kependudukan Provinsi Kepulauan Riau.
+Progressive Web App untuk pengelolaan dan penyajian data agregat kependudukan Provinsi Kepulauan Riau.
 
-## Fitur versi 0.2.0
+## Fitur frontend
 
-- Sembilan modul data kependudukan dipetakan berdasarkan skema Apps Script sumber.
-- Detail modul menampilkan daftar bidang dan catatan perbedaan skema frontend/backend lama.
-- Report Studio menyediakan filter, SUM/COUNT/AVERAGE/MIN/MAX, pengurutan, logo opsional, pilihan kertas, warna header, ekspor Excel, dan cetak PDF.
-- File sumber tetap diproses secara lokal di browser.
+- Dashboard portal dan sembilan modul: Penduduk, KTP-el, Kartu Keluarga, Kelahiran, KIA, Pendidikan, Usia Sekolah, Perkawinan, dan Kelompok Umur.
+- Tampilan detail bidang mengikuti skema Apps Script yang diunggah.
+- Viewer data agregat dengan filter tahun, semester, wilayah, ringkasan, grafik, dan ekspor CSV.
+- Report Studio untuk file Excel/CSV lokal atau data agregat dari modul:
+  - Preview tabel mentah atau rekap.
+  - Filter teks dan angka.
+  - SUM, COUNT, AVERAGE, MIN, MAX, persentase dari total.
+  - Urutan hasil, grafik, ringkasan, logo, judul, periode, sumber, dan identitas instansi.
+  - Pengaturan kertas A4/A3/Legal, portrait/landscape dan warna header.
+  - Cetak / Save as PDF melalui dialog browser dan ekspor Excel.
+- Panel administrator untuk login server-side, CRUD, filter data, ekspor Excel, dan impor massal.
+- PWA manifest, service worker, cache app shell, dan workflow GitHub Pages.
 
-## Isi fondasi
+## Status integrasi
 
-- Antarmuka responsif untuk desktop dan perangkat mobile.
-- Manifest dan service worker untuk instalasi PWA serta cache app shell.
-- Report Generator untuk impor CSV dan Excel.
-- Pembacaan, pemilihan kolom, pratinjau, agregasi, dan grafik sederhana dilakukan di browser.
-- Cetak / simpan hasil laporan melalui dialog print browser (pilih "Save as PDF").
-- Tidak ada data produksi atau kredensial backend di repository ini.
+- Frontend PWA dan workflow publikasi sudah tersedia.
+- Data viewer dan panel admin sudah disiapkan untuk berkomunikasi melalui Apps Script Bridge.
+- Template backend v2 tersedia di `apps-script/`, tetapi **belum dipasang atau dideploy ke project Apps Script**.
+- Dashboard tidak memuat angka contoh sebagai data resmi. Data produksi baru muncul setelah backend diatur dan koneksi berhasil diuji.
+- Google Sites dan deployment Apps Script lama tidak diubah oleh repository ini.
 
-## Mengaktifkan GitHub Pages
+## Publikasi GitHub Pages
 
 Workflow ada di `.github/workflows/pages.yml`.
 
-1. Buka repository Settings → Pages.
-2. Pada Build and deployment, pilih Source: GitHub Actions.
-3. Setelah workflow berhasil, portal tersedia di:
+1. Repository Settings → Pages.
+2. Build and deployment → Source: GitHub Actions.
+3. Setelah workflow selesai, portal tersedia di:
    https://varizreza.github.io/portal-kependudukan-kepri/
 
-## Keamanan dan batasan
+## Setup Apps Script Bridge
 
-- Jangan commit data penduduk, spreadsheet mentah, hasil ekspor, password, token, Spreadsheet ID privat, atau URL backend yang tidak untuk publik.
-- File yang dipilih pada Report Generator diproses lokal pada browser dan tidak diunggah.
-- Data pada dashboard merupakan placeholder modul, bukan angka resmi.
-- Integrasi Apps Script belum diaktifkan. Sebelum integrasi, seluruh operasi baca/tulis wajib memeriksa otorisasi di server.
-- Library SheetJS dimuat dari CDN untuk membaca file Excel; koneksi internet dibutuhkan untuk memuat library tersebut. CSV dapat diproses langsung.
+Baca panduan lengkap di [apps-script/README.md](apps-script/README.md).
 
-## Tahap berikutnya
+Garis besar:
+1. Buat project Apps Script uji yang terpisah dari deployment lama.
+2. Salin `apps-script/Code.gs` dan `apps-script/Bridge.html`.
+3. Isi Script Properties di Apps Script: Spreadsheet ID, username admin, dan password setup sementara.
+4. Jalankan `verifyPortalSheets()`. Pastikan sembilan sheet berstatus OK.
+5. Jalankan `setupPortalSheets()` hanya bila ada sheet kategori yang hilang, lalu verifikasi ulang.
+6. Jalankan `initializePortalAdmin()`.
+7. Deploy Web App (Execute as Me; akses Anyone) lalu masukkan URL `/exec` di PWA → Pengaturan → Integrasi Google Apps Script.
 
-1. Audit dan amankan Apps Script yang lama.
-2. Siapkan API/bridge terautentikasi untuk PWA.
-3. Hubungkan dashboard ke data agregat yang telah disetujui untuk ditampilkan.
-4. Tambahkan template laporan resmi, validasi skema dan opsi ekspor.
-5. Uji keamanan, hasil agregasi, dan akses sebelum dipakai operasional.
+Jangan lakukan cutover pada aplikasi lama sebelum backend uji dan seluruh fitur yang diperlukan tervalidasi.
 
+## Keamanan dan privasi
 
-## Deployment
+- Repository ini publik. Jangan commit NIK, nomor KK, nama lengkap, alamat rinci, nomor telepon, data mentah, hasil ekspor, password, token, atau Spreadsheet ID privat.
+- File Excel/CSV di Report Studio dan impor admin dibaca di browser. Report Studio tidak mengunggah file sumber.
+- Endpoint publik backend hanya ditujukan untuk data agregat dan hanya mengembalikan field yang di-whitelist. Pastikan sheet yang dipakai memang tidak berisi data pribadi individu.
+- Operasi admin harus memakai sesi yang divalidasi di server. Menyembunyikan tombol frontend bukan kontrol keamanan.
+- Jangan menimpa atau menghapus project Apps Script lama sebelum backup, verifikasi skema, dan uji cutover.
 
-GitHub Pages deployment uses the GitHub Actions workflow in `.github/workflows/pages.yml`.
+## Struktur penting
 
+- `index.html`, `styles.css`, `enhancements.css`, `admin.css`, `bridge.css`: antarmuka.
+- `app.js`, `modules.js`, `data-schema.js`: navigasi dan modul data.
+- `report-studio.js`: pengolahan laporan lokal dan data modul.
+- `admin-panel.js`: panel administrator.
+- `bridge-client.js`: client Apps Script Bridge.
+- `manifest.webmanifest`, `sw.js`, `icon.svg`: PWA.
+- `apps-script/`: template backend dan iframe bridge.
 
-## Integrasi Google Apps Script v2
-
-Template backend yang aman disiapkan di folder `apps-script/`:
-- `Code.gs`: skema asli spreadsheet, data agregat publik, sesi admin, CRUD, dan bulk import.
-- `Bridge.html`: bridge iframe dengan pemeriksaan origin.
-- `README.md`: langkah setup dan deploy project Apps Script terpisah.
-
-Backend ini belum dipasang ke project produksi. Jangan menimpa Apps Script lama sampai project uji berhasil terhubung dari menu Pengaturan PWA. Kredensial dan Spreadsheet ID wajib berada di Script Properties, bukan di repository.
