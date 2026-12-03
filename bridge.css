@@ -1,0 +1,10 @@
+
+.bridge-settings .bridge-label{display:block;font-size:9px;font-weight:750;color:#526a77;margin:12px 0 6px}
+.bridge-settings input{width:100%;min-width:0;border:1px solid #dce5e9;border-radius:7px;padding:9px 10px;font-size:10px;color:#304c5a}
+.bridge-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.bridge-status{margin-top:11px;padding:9px 10px;border-radius:7px;font-size:9px;line-height:1.55;overflow-wrap:anywhere}
+.bridge-status.neutral{background:#f2f5f6;color:#647984}
+.bridge-status.loading{background:#fff7e8;color:#946b2a}
+.bridge-status.success{background:#eaf6ef;color:#286d49}
+.bridge-status.error{background:#fff0ee;color:#9f4038}
+.bridge-footnote{display:block;color:#84949b;font-size:8px;line-height:1.5;margin-top:9px}
