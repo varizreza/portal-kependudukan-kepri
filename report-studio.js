@@ -1625,7 +1625,11 @@
       event.stopImmediatePropagation();
       makeReport();
     }, true);
-    $("printBtn").addEventListener("click", updatePrintRule);
+    $("printBtn").addEventListener("click", function (event) {
+      event.preventDefault();
+      updatePrintRule();
+      window.print();
+    });
     $("resetBtn").addEventListener("click", function () {
       state.rows = []; state.headers = []; state.file = null; state.importFiles = []; state.workbooks = []; state.activeDatasetKey = "";
       state.reportRows = []; state.reportHeaders = []; state.logo = "";
