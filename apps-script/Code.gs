@@ -136,6 +136,62 @@ function initializePortalAdmin() {
   return { success: true, message: "Kredensial administrator disimpan sebagai hash. Hapus atau simpan aman catatan password Anda." };
 }
 
+function portalNormalizeHeader_(value) {
+  return String(value == null ? "" : value).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Audit header sheet sebelum PWA dihubungkan ke spreadsheet operasional.
+ * Fungsi ini read-only: tidak mengubah header, nilai, atau baris data.
+ */
+function verifyPortalSheets() {
+  const ss = getPortalSpreadsheet_();
+  const results = [];
+  Object.keys(PORTAL_SCHEMA).forEach(function (category) {
+    const schema = PORTAL_SCHEMA[category];
+    const sheet = ss.getSheetByName(schema.sheet);
+    if (!sheet) {
+      results.push({ category: category, sheet: schema.sheet, status: "MISSING", message: "Sheet belum tersedia." });
+      return;
+    }
+    if (sheet.getLastRow() < 1 || sheet.getLastColumn() < schema.headers.length) {
+      results.push({ category: category, sheet: schema.sheet, status: "HEADER_INCOMPLETE", message: "Baris header atau jumlah kolom belum sesuai.", expectedColumns: schema.headers.length, actualColumns: sheet.getLastColumn() });
+      return;
+    }
+    const actual = sheet.getRange(1, 1, 1, schema.headers.length).getDisplayValues()[0];
+    const mismatches = [];
+    schema.headers.forEach(function (expected, index) {
+      if (portalNormalizeHeader_(actual[index]) !== portalNormalizeHeader_(expected)) {
+        mismatches.push({ column: index + 1, expected: expected, actual: actual[index] });
+      }
+    });
+    results.push({
+      category: category,
+      sheet: schema.sheet,
+      status: mismatches.length ? "HEADER_MISMATCH" : "OK",
+      columns: schema.headers.length,
+      mismatches: mismatches
+    });
+  });
+  return {
+    success: results.every(function (item) { return item.status === "OK"; }),
+    results: results
+  };
+}
+
+function portalAssertSheetSchema_(sheet, schema) {
+  if (!sheet) throw new Error("Sheet " + schema.sheet + " tidak ditemukan.");
+  if (sheet.getLastRow() < 1 || sheet.getLastColumn() < schema.headers.length) {
+    throw new Error("Header sheet " + schema.sheet + " belum lengkap. Jalankan verifyPortalSheets() sebelum operasi data.");
+  }
+  const actual = sheet.getRange(1, 1, 1, schema.headers.length).getDisplayValues()[0];
+  for (let i = 0; i < schema.headers.length; i++) {
+    if (portalNormalizeHeader_(actual[i]) !== portalNormalizeHeader_(schema.headers[i])) {
+      throw new Error("Header kolom " + (i + 1) + " pada " + schema.sheet + " tidak sesuai skema. Jalankan verifyPortalSheets(); jangan lakukan impor sebelum diperbaiki.");
+    }
+  }
+}
+
 function portalSha256_(value) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
   return bytes.map(function (b) {
@@ -220,7 +276,9 @@ function getPortalPublicData(category) {
     if (!schema) throw new Error("Kategori data tidak dikenal: " + cat);
     const sheet = ss.getSheetByName(schema.sheet);
     output[cat] = [];
-    if (!sheet || sheet.getLastRow() < 2) return;
+    if (!sheet) return;
+    portalAssertSheetSchema_(sheet, schema);
+    if (sheet.getLastRow() < 2) return;
     const rowCount = Math.min(sheet.getLastRow() - 1, PORTAL_CONFIG.MAX_PUBLIC_ROWS_PER_CATEGORY);
     const data = sheet.getRange(2, 1, rowCount, schema.keys.length).getValues();
     data.forEach(function (sourceRow) {
@@ -252,7 +310,9 @@ function portalGetAdminData_(token, category) {
     if (!schema) throw new Error("Kategori data tidak dikenal: " + cat);
     const sheet = ss.getSheetByName(schema.sheet);
     output[cat] = [];
-    if (!sheet || sheet.getLastRow() < 2) return;
+    if (!sheet) return;
+    portalAssertSheetSchema_(sheet, schema);
+    if (sheet.getLastRow() < 2) return;
     const rowCount = Math.min(sheet.getLastRow() - 1, PORTAL_CONFIG.MAX_PUBLIC_ROWS_PER_CATEGORY);
     const data = sheet.getRange(2, 1, rowCount, schema.keys.length).getValues();
     data.forEach(function (sourceRow) {
@@ -332,6 +392,7 @@ function portalSaveRecord_(token, category, source) {
   try {
     const sheet = getPortalSpreadsheet_().getSheetByName(schema.sheet);
     if (!sheet) throw new Error("Sheet " + schema.sheet + " belum tersedia. Jalankan setupPortalSheets().");
+    portalAssertSheetSchema_(sheet, schema);
     const values = schema.keys.map(function (key) { return record[key] === undefined ? "" : record[key]; });
     if (record.id) {
       const lastRow = sheet.getLastRow();
@@ -363,6 +424,7 @@ function portalDeleteRecord_(token, category, id) {
   try {
     const sheet = getPortalSpreadsheet_().getSheetByName(schema.sheet);
     if (!sheet || sheet.getLastRow() < 2) return { success: false, message: "Data tidak ditemukan." };
+    portalAssertSheetSchema_(sheet, schema);
     const ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
     for (let i = 0; i < ids.length; i++) {
       if (String(ids[i][0]) === String(id)) {
@@ -389,6 +451,7 @@ function portalBulkImport_(token, category, rows) {
   try {
     const sheet = getPortalSpreadsheet_().getSheetByName(schema.sheet);
     if (!sheet) throw new Error("Sheet " + schema.sheet + " belum tersedia. Jalankan setupPortalSheets().");
+    portalAssertSheetSchema_(sheet, schema);
     let nextId = portalNextId_(sheet);
     const values = normalized.map(function (record) {
       const row = schema.keys.map(function (key) {
