@@ -62,10 +62,10 @@
           <div class="work-grid">
             <div class="work-main">
               <section class="panel">
-                <div class="panel-title"><span class="step">01</span><div><h2>Masukkan data mentah</h2><p>Format: Excel (.xlsx, .xls) dan CSV.</p></div></div>
+                <div class="panel-title"><span class="step">01</span><div><h2>Masukkan data mentah</h2><p>Format: Excel (.xlsx, .xls) dan CSV. Dapat memilih beberapa file kabupaten/kota sekaligus.</p></div></div>
                 <label class="drop-zone" id="dropZone" for="fileInput">
-                  <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,text/csv">
-                  <span class="upload-icon">↑</span><b>Tarik file ke sini atau pilih dari perangkat</b><small>Maksimal 20 MB · File tidak diunggah ke server</small><span class="btn btn-outline">Pilih file</span>
+                  <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,text/csv" multiple>
+                  <span class="upload-icon">↑</span><b>Tarik beberapa file ke sini atau pilih dari perangkat</b><small>Maksimal 20 file · 20 MB per file · Total 100 MB · Diproses lokal</small><span class="btn btn-outline">Pilih file</span>
                 </label>
                 <div id="fileInfo" class="file-info" hidden></div>
                 <div class="inline-fields" id="sheetArea" hidden><label for="sheetSelect">Sheet</label><select id="sheetSelect"></select></div>
