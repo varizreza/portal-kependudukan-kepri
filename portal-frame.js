@@ -129,9 +129,26 @@
       return false;
     }
   }
+  function isFrameDescendant(rootWindow, candidateWindow, depth) {
+    if (!rootWindow || !candidateWindow || depth > 6) return false;
+    if (rootWindow === candidateWindow) return true;
+
+    try {
+      const childFrames = rootWindow.frames;
+      for (let i = 0; i < childFrames.length; i++) {
+        const child = childFrames[i];
+        if (child === candidateWindow || isFrameDescendant(child, candidateWindow, depth + 1)) return true;
+      }
+    } catch (error) {
+      return false;
+    }
+    return false;
+  }
+
   function onAppsScriptMessage(event) {
     const frame = $("portalAppFrame");
-    if (!frame || event.source !== frame.contentWindow || !isAppsScriptOrigin(event.origin)) return;
+    if (!frame || !isAppsScriptOrigin(event.origin)) return;
+    if (!isFrameDescendant(frame.contentWindow, event.source, 0)) return;
 
     const message = event.data;
     if (!message || message.channel !== MESSAGE_CHANNEL) return;
