@@ -11,7 +11,7 @@
       button.classList.toggle("active", button.dataset.page === name);
     });
     const labels = {
-      dashboard: "Dashboard",
+      dashboard: "Portal Utama",
       reports: "Pengolahan Data",
       settings: "Pengaturan",
       admin: "Panel Administrator"
