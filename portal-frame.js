@@ -107,11 +107,34 @@
     showSettingsError("");
     activatePage("settings");
   }
+  function recoverActiveUrl() {
+    if (activeUrl) return true;
+    const saved = safeStorageGet();
+    if (!saved) return false;
+    try {
+      activeUrl = validateAppsScriptUrl(saved);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
   function openReportStudioFromAdmin() {
-    if (!activeUrl) return;
-    ensureReportStudioLoaded()
-      .then(function () { activatePage("reports"); })
-      .catch(function (error) { showShellMessage(error.message || "Report Studio gagal dibuka."); });
+    if (!recoverActiveUrl()) {
+      showShellMessage("Portal belum terhubung. Buka ulang PWA dan pastikan URL Apps Script sudah disimpan.");
+      return Promise.resolve(false);
+    }
+
+    showShellMessage("Membuka Report Studio...");
+    return ensureReportStudioLoaded()
+      .then(function () {
+        activatePage("reports");
+        return true;
+      })
+      .catch(function (error) {
+        showShellMessage(error.message || "Report Studio gagal dibuka.");
+        return false;
+      });
   }
   function returnToPortal() {
     if (!activeUrl) return openInitialSetup("");
@@ -146,17 +169,39 @@
   }
 
   function onAppsScriptMessage(event) {
-    const frame = $("portalAppFrame");
-    if (!frame || !isAppsScriptOrigin(event.origin)) return;
-    if (!isFrameDescendant(frame.contentWindow, event.source, 0)) return;
+    if (!isAppsScriptOrigin(event.origin)) return;
 
     const message = event.data;
     if (!message || message.channel !== MESSAGE_CHANNEL) return;
 
-    // Pesan ini hanya mengubah tampilan PWA. Data atau token admin tidak pernah dikirim.
-    if (message.type === "OPEN_REPORT_STUDIO") openReportStudioFromAdmin();
-    else if (message.type === "OPEN_PWA_SETTINGS") openSettingsFromAdmin();
-    else if (message.type === "RETURN_TO_PORTAL") returnToPortal();
+    // Apps Script HTMLService dapat memakai frame perantara Google.
+    // Validasi origin dilakukan di sini; pembatasan event.source ke iframe langsung
+    // sengaja tidak dipakai karena dapat menolak frame internal HtmlService.
+    let action = "IGNORED";
+    if (message.type === "OPEN_REPORT_STUDIO") {
+      action = "OPEN_REPORT_STUDIO";
+      openReportStudioFromAdmin();
+    } else if (message.type === "OPEN_PWA_SETTINGS") {
+      action = "OPEN_PWA_SETTINGS";
+      openSettingsFromAdmin();
+    } else if (message.type === "RETURN_TO_PORTAL") {
+      action = "RETURN_TO_PORTAL";
+      returnToPortal();
+    }
+
+    // Konfirmasi kecil ke iframe pengirim agar tombol tidak tampak seperti tidak merespons.
+    if (action !== "IGNORED" && event.source && typeof event.source.postMessage === "function") {
+      try {
+        event.source.postMessage({
+          channel: MESSAGE_CHANNEL,
+          type: "PWA_TOOL_ACK",
+          action: action,
+          requestId: message.requestId || ""
+        }, event.origin);
+      } catch (error) {
+        // Navigasi PWA tetap berjalan walau iframe pengirim tidak menerima ACK.
+      }
+    }
   }
 
   function bind() {
