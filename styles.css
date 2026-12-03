@@ -3,3 +3,26 @@
 @media(max-width:760px){.sidebar{transform:translateX(-100%);transition:transform .2s;box-shadow:12px 0 30px #15394822}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.menu-toggle{display:block}.topbar{height:58px;padding:0 15px}.content{padding:22px 15px 30px}.page-heading{align-items:flex-start;flex-direction:column}.page-heading h1{font-size:22px}.dev-status{display:none}.work-grid{grid-template-columns:1fr}.work-aside{display:grid;grid-template-columns:1fr 1fr;gap:10px}.privacy-card{margin:0}.callout{flex-wrap:wrap;align-items:flex-start}.callout .btn{width:100%}footer{padding:13px 15px;flex-direction:column}}
 @media(max-width:500px){.module-grid{gap:7px}.module-card{padding:10px 8px;gap:7px;min-height:72px}.module-card>span{width:28px;height:28px;font-size:14px}.module-card b{font-size:9px}.module-card small{font-size:8px}.form-grid{grid-template-columns:1fr}.work-aside{grid-template-columns:1fr}.panel{padding:14px}.options{flex-direction:column;gap:9px}.preview-heading{align-items:flex-start;flex-direction:column}.summary-grid{grid-template-columns:1fr 1fr}.bar-row{grid-template-columns:75px 1fr 60px}.settings-grid{grid-template-columns:1fr}}
 @media print{body{background:white}.sidebar,.topbar,footer,.page-heading,.notice,.work-grid,.preview-heading,.toast{display:none!important}.main{margin:0}.content{padding:0;width:100%;max-width:none}.page{display:none!important}#page-reports{display:block!important}#page-reports>.page-heading,#page-reports>.notice,#page-reports>.work-grid{display:none!important}#previewPanel{display:block!important;border:0;padding:0;box-shadow:none;margin:0}.preview-panel #reportOutput{border:0;padding:0}.document{font-family:Arial,sans-serif;color:#111}.document h2{font-size:15pt}.result-table{font-size:8pt;break-inside:auto}.result-table tr{break-inside:avoid}.result-table th{print-color-adjust:exact;-webkit-print-color-adjust:exact}.summary-grid,.chart{break-inside:avoid}.source-line{margin-top:12pt}@page{size:A4 landscape;margin:13mm}}
+
+/* Report Studio: local saved dataset manager */
+.saved-datasets-panel{display:grid;gap:12px}
+.saved-dataset-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.saved-dataset-controls select,.dataset-label-field input{min-width:0;width:100%;border:1px solid #dce5e9;border-radius:8px;padding:9px 10px;background:#fff;color:#304c5a;font-size:10px}
+.dataset-label-field{display:grid;gap:6px;margin:0 0 12px;color:#526a77;font-size:10px;font-weight:700}
+.dataset-label-field small{font-size:9px;font-weight:500;color:#82949e;line-height:1.5}
+.saved-file-list{display:grid;gap:7px;max-height:230px;overflow:auto}
+.saved-file-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #e4ebee;border-radius:8px;background:#fbfdfd}
+.saved-file-main{display:grid;gap:3px;min-width:0}
+.saved-file-main b{font-size:10px;color:#284b5b}
+.saved-file-main span{font-size:9px;color:#526a77;overflow-wrap:anywhere}
+.saved-file-main small,.saved-empty,.storage-status{font-size:9px;color:#82949e;line-height:1.5}
+.saved-file-actions{display:flex;gap:4px;flex-shrink:0}
+.btn-small{padding:6px 8px;font-size:9px}
+.saved-empty{margin:0;padding:8px 2px}
+.storage-status{margin:0}
+@media(max-width:680px){
+  .saved-dataset-controls{grid-template-columns:1fr 1fr}
+  .saved-dataset-controls select{grid-column:1/-1}
+  .saved-file-row{align-items:flex-start;flex-direction:column}
+  .saved-file-actions{width:100%}
+}
