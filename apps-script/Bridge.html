@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal Kependudukan Bridge</title>
+  <style>
+    html,body{margin:0;padding:0;background:transparent;font:12px Arial,sans-serif;color:#345}
+    #bridge-status{display:none}
+  </style>
+</head>
+<body>
+  <div id="bridge-status" aria-live="polite">Portal bridge siap.</div>
+  <script>
+    (function () {
+      "use strict";
+      var ALLOWED_PARENT_ORIGIN = "https://varizreza.github.io";
+      var CHANNEL = "PORTAL_KEPRI_BRIDGE_V2";
+
+      function sendToParent(message) {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(message, ALLOWED_PARENT_ORIGIN);
+        }
+      }
+
+      window.addEventListener("message", function (event) {
+        if (event.source !== window.parent) return;
+        if (event.origin !== ALLOWED_PARENT_ORIGIN) return;
+
+        var message = event.data;
+        if (!message || message.channel !== CHANNEL || message.type !== "REQUEST") return;
+        if (typeof message.requestId !== "string" || message.requestId.length > 100) return;
+        if (typeof message.action !== "string" || message.action.length > 40) return;
+
+        google.script.run
+          .withSuccessHandler(function (result) {
+            sendToParent({
+              channel: CHANNEL,
+              type: "RESPONSE",
+              requestId: message.requestId,
+              ok: true,
+              result: result
+            });
+          })
+          .withFailureHandler(function (error) {
+            sendToParent({
+              channel: CHANNEL,
+              type: "RESPONSE",
+              requestId: message.requestId,
+              ok: false,
+              error: error && error.message ? String(error.message) : "Terjadi kesalahan pada Apps Script."
+            });
+          })
+          .dispatchPortalRequest(message.action, message.payload || {});
+      });
+
+      sendToParent({ channel: CHANNEL, type: "READY", version: "2.0.0" });
+    })();
+  </script>
+</body>
+</html>
