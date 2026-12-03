@@ -1071,7 +1071,7 @@
       '<div id="headerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="header:image">＋ Baris gambar</button></div></section>' +
       '<section class="layout-editor-section"><div class="layout-section-heading"><div><b>Footer laporan</b><small>Catatan, sumber, tanggal, atau blok tanda tangan</small></div><button type="button" class="btn btn-ghost btn-small" data-layout-reset="footer">Kosongkan</button></div>' +
       '<div id="footerLayoutRows" class="layout-rows"></div><div class="layout-add-actions"><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:text">＋ Baris teks</button><button type="button" class="btn btn-outline btn-small" data-add-layout-row="footer:image">＋ Baris gambar</button></div></section>' +
-      '</div><p class="layout-storage-note">Pengaturan disimpan otomatis di browser/perangkat ini. Maksimal 8 baris per bagian dan gambar 250 KB per baris. Saat PDF dicetak, header/footer akan diulang pada setiap halaman.</p>';
+      '</div><p class="layout-storage-note">Pengaturan disimpan otomatis di browser/perangkat ini. Maksimal 8 baris per bagian dan gambar 150 KB per baris. Saat PDF dicetak, header/footer akan diulang pada setiap halaman.</p>';
     controls.insertAdjacentElement("afterend", layoutEditor);
     loadReportLayout();
     renderReportLayoutEditor();
@@ -1439,7 +1439,7 @@
         const file = target.files && target.files[0];
         if (!row || !file) return;
         if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { notify("Gunakan gambar PNG, JPG, atau WebP."); target.value = ""; return; }
-        if (file.size > 250 * 1024) { notify("Ukuran gambar maksimal 250 KB per baris."); target.value = ""; return; }
+        if (file.size > 150 * 1024) { notify("Ukuran gambar maksimal 150 KB per baris."); target.value = ""; return; }
         const reader = new FileReader();
         reader.onload = function () {
           row.src = String(reader.result || "");
