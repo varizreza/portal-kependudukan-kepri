@@ -53,3 +53,38 @@ body.portal-fullscreen .content{scrollbar-width:none}
   body.portal-fullscreen .portal-frame-toolbar{height:auto;min-height:42px;padding:5px 7px}
   body.portal-fullscreen .portal-frame-panel iframe{height:calc(100vh - 42px)}
 }
+
+
+/* Full-application mode: Apps Script occupies the entire viewport. */
+html,body{width:100%;height:100%;min-height:100%;margin:0}
+body{overflow:hidden}
+.layout,.main{display:block;width:100%;height:100%;min-height:100%;margin:0;padding:0}
+.main{margin-left:0!important;overflow:hidden}
+.content{display:block;width:100%;height:100vh;max-width:none;margin:0;padding:0;overflow:hidden;flex:none}
+#page-dashboard{width:100%;height:100vh;min-height:100vh;margin:0;padding:0}
+#page-dashboard>.page-heading,#page-dashboard>.portal-preservation-note{display:none!important}
+#page-dashboard:has(#portalSetupPanel:not([hidden]))>.page-heading{display:flex!important}
+.portal-connect-panel{max-width:760px;width:calc(100% - 32px);margin:32px auto;padding:24px}
+.portal-frame-panel{width:100%;height:100vh;min-height:100vh;margin:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;background:#fff}
+.portal-frame-panel iframe{display:block;width:100%;height:100vh;min-height:100vh;border:0;background:#fff}
+#portalFramePanel[hidden]{display:none!important}
+#page-reports,#page-settings{width:min(1500px,100%);min-height:100vh;margin:0 auto;padding:24px clamp(14px,3vw,38px) 38px;overflow:visible}
+#page-reports .page-heading,#page-settings .page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:0 0 20px}
+.report-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#page-reports .work-grid{grid-template-columns:minmax(0,1fr) 250px}
+#page-reports .preview-panel{margin-bottom:25px}
+.settings-connect-panel{max-width:760px}
+body.portal-report-mode,body.portal-settings-mode{height:auto;min-height:100%;overflow:auto}
+body.portal-report-mode .layout,body.portal-settings-mode .layout,
+body.portal-report-mode .main,body.portal-settings-mode .main{height:auto;min-height:100%;overflow:visible}
+body.portal-report-mode .content,body.portal-settings-mode .content{height:auto;min-height:100vh;overflow:visible;padding:0}
+body.portal-report-mode #page-reports,body.portal-settings-mode #page-settings{display:block}
+body.portal-report-mode #page-dashboard,body.portal-settings-mode #page-dashboard{display:none!important}
+body.portal-report-mode #page-settings,body.portal-settings-mode #page-reports{display:none!important}
+@media(max-width:760px){
+  .portal-connect-panel{margin:18px auto;padding:18px}
+  #page-reports,#page-settings{padding:16px 12px 28px}
+  #page-reports .work-grid{grid-template-columns:1fr}
+  #page-reports .page-heading,#page-settings .page-heading{align-items:flex-start;flex-direction:column}
+  .report-heading-actions{width:100%;justify-content:space-between}
+}
