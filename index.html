@@ -61,11 +61,26 @@
           <div class="notice notice-success"><b>✓</b><div><strong>Privasi file</strong><p>File yang dipilih diproses di browser. File tidak dikirim ke GitHub atau server. Gunakan data yang telah disamarkan untuk pengujian.</p></div></div>
           <div class="work-grid">
             <div class="work-main">
+              <section class="panel saved-datasets-panel" id="savedDatasetPanel">
+                <div class="panel-title"><span class="step">00</span><div><h2>Dataset tersimpan di perangkat</h2><p>File yang pernah diunggah disimpan pada browser ini dan dapat digunakan kembali tanpa unggah ulang.</p></div></div>
+                <div class="saved-dataset-controls">
+                  <select id="savedDatasetSelect" aria-label="Pilih dataset tersimpan"><option value="">Memeriksa penyimpanan...</option></select>
+                  <button class="btn btn-primary" id="loadSavedDatasetBtn" type="button" disabled>Gunakan data tersimpan</button>
+                  <button class="btn btn-outline" id="deleteSavedDatasetBtn" type="button" disabled>Hapus kelompok</button>
+                </div>
+                <div id="savedDatasetInfo" class="file-info">Memeriksa dataset tersimpan...</div>
+                <div id="savedDatasetFiles" class="saved-file-list"><p class="saved-empty">Memuat daftar file...</p></div>
+                <p class="storage-status" id="storageStatus">Data tersimpan secara lokal pada browser/perangkat ini.</p>
+              </section>
               <section class="panel">
                 <div class="panel-title"><span class="step">01</span><div><h2>Masukkan data mentah</h2><p>Format: Excel (.xlsx, .xls) dan CSV. Dapat memilih beberapa file kabupaten/kota sekaligus.</p></div></div>
+                <label class="dataset-label-field">Kelompok data (opsional)
+                  <input id="datasetLabelInput" type="text" placeholder="Contoh: AGR_JK_VERT_202601">
+                  <small>Kosongkan agar kelompok dideteksi dari awalan nama file. Isi nama yang sama bila nama file berbeda-beda.</small>
+                </label>
                 <label class="drop-zone" id="dropZone" for="fileInput">
                   <input id="fileInput" type="file" accept=".xlsx,.xls,.csv,text/csv" multiple>
-                  <span class="upload-icon">↑</span><b>Tarik beberapa file ke sini atau pilih dari perangkat</b><small>Maksimal 20 file · 20 MB per file · Total 100 MB · Diproses lokal</small><span class="btn btn-outline">Pilih file</span>
+                  <span class="upload-icon">↑</span><b>Tarik beberapa file ke sini atau pilih dari perangkat</b><small>Maksimal 20 file · 20 MB per file · Total 100 MB · File asli dan data hasil baca disimpan lokal</small><span class="btn btn-outline">Pilih file</span>
                 </label>
                 <div id="fileInfo" class="file-info" hidden></div>
                 <div class="inline-fields" id="sheetArea" hidden><label for="sheetSelect">Sheet</label><select id="sheetSelect"></select></div>
