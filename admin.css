@@ -1,0 +1,51 @@
+
+.admin-login{max-width:520px;margin:10px auto 0;padding:24px}
+.admin-login-intro{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.admin-login-intro h2{font-size:14px;margin:0 0 5px}
+.admin-login-intro p{font-size:10px;color:#788c98;margin:0;line-height:1.5}
+#adminLoginForm{display:grid;gap:12px}
+#adminLoginForm label{font-size:10px;font-weight:750;color:#526a77;display:grid;gap:6px}
+#adminLoginForm input{width:100%;border:1px solid #dce5e9;border-radius:7px;padding:10px;font-size:11px}
+.admin-login-help{color:#81919a;font-size:9px;margin:12px 0 0;line-height:1.55}
+.admin-notice{margin:0 0 12px;padding:10px 12px;border-radius:8px;font-size:10px;line-height:1.5}
+.admin-notice.is-hidden{display:none}
+.admin-notice.info{background:#eef5f7;color:#426273}
+.admin-notice.success{background:#eaf6ef;color:#286d49}
+.admin-notice.error{background:#fff0ee;color:#9f4038}
+.admin-notice.warning{background:#fff7e8;color:#946b2a}
+.admin-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:14px}
+.admin-toolbar-left{display:grid;grid-template-columns:repeat(4,minmax(105px,1fr));gap:9px;flex:1}
+.admin-toolbar-left>div{display:grid;gap:5px}
+.admin-toolbar-left small{font-size:8px;letter-spacing:.06em;color:#80929b;font-weight:800}
+.admin-toolbar-left select{min-width:0;width:100%;padding:8px;border:1px solid #dce5e9;border-radius:7px;background:white;color:#365464;font-size:9px}
+.admin-toolbar-actions{display:flex;gap:6px;flex-wrap:wrap}
+.admin-layout{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:13px;align-items:start}
+.admin-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.admin-section-title>div{display:flex;align-items:center;gap:9px}
+.admin-section-title h2{font-size:12px;margin:0 0 4px}
+.admin-section-title p{font-size:9px;color:#81919a;margin:0;line-height:1.5}
+.admin-editor{position:sticky;top:75px}
+.admin-dynamic-fields{display:grid;grid-template-columns:1fr;gap:10px}
+.admin-field{display:grid;gap:5px;color:#526a77;font-size:9px;font-weight:750}
+.admin-field input,.admin-field select{width:100%;min-width:0;border:1px solid #dce5e9;border-radius:7px;padding:8px 9px;background:white;color:#2f4a59;font-size:10px;font-weight:400}
+.admin-form-actions{display:flex;gap:7px;margin-top:14px}
+.admin-table-panel{min-width:0}
+.admin-table-panel .admin-section-title{align-items:flex-end}
+.admin-table-panel .admin-section-title>input{width:min(210px,50%);border:1px solid #dce5e9;border-radius:7px;padding:8px;font-size:9px}
+.admin-table{min-width:950px}
+.admin-table th{white-space:nowrap}
+.admin-table td{font-size:9px;white-space:nowrap}
+.admin-row-actions{display:flex;gap:5px}
+.btn-tiny{font-size:8px;padding:5px 7px}
+.btn-danger{border:1px solid #f0d5d2;background:#fff5f4;color:#a2433c}
+.empty-cell{text-align:center!important;color:#81929c;padding:26px!important}
+.admin-import{margin-top:14px}
+.admin-import-row{display:flex;gap:9px;align-items:center}
+.admin-import-row input{font-size:9px;max-width:360px}
+.admin-import-warning{font-size:9px;color:#926d36;line-height:1.6;margin:10px 0 0}
+.admin-progress{margin-top:12px;background:#f5f8f8;border:1px solid #e4ecee;border-radius:8px;padding:10px}
+.admin-progress>div:first-child{display:flex;justify-content:space-between;font-size:9px;color:#627986;margin-bottom:7px}
+.admin-progress-track{height:7px;background:#e2ebed;border-radius:10px;overflow:hidden}
+.admin-progress-track span{display:block;width:0;height:100%;background:#278b85;transition:width .15s}
+@media(max-width:1050px){.admin-layout{grid-template-columns:1fr}.admin-editor{position:static}.admin-dynamic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-toolbar-left{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:650px){.admin-toolbar-left{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-toolbar-actions .btn{flex:1}.admin-dynamic-fields{grid-template-columns:1fr}.admin-section-title{align-items:flex-start}.admin-table-panel .admin-section-title{flex-direction:column;align-items:stretch}.admin-table-panel .admin-section-title>input{width:100%}.admin-import-row{align-items:stretch;flex-direction:column}.admin-import-row input{max-width:none}.admin-import-row .btn{width:100%}.admin-login{padding:17px}}
