@@ -1575,9 +1575,9 @@
 
     const regionGroups = hierarchyGroupRows(normalizedRows, function (row) { return row["Kabupaten/Kota (Sumber)"] || "Kabupaten/Kota tidak diketahui"; });
     const overallSum = hierarchyAggregateMetric(normalizedRows, metric, operation === "count" ? "sum" : "sum");
-    const totalCols = level === "Desa/Kelurahan" ? 4 : 3;
+    const totalCols = 3;
     const headers = level === "Desa/Kelurahan"
-      ? ["No.", "Kecamatan / Desa/Kelurahan", metricLabel]
+      ? ["No.", "Desa/Kelurahan", metricLabel]
       : ["No.", "Kecamatan", metricLabel];
 
     const reportRows = [];
