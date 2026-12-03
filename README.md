@@ -2,7 +2,14 @@
 
 Frontend Progressive Web App untuk Portal Kependudukan Provinsi Kepulauan Riau.
 
-## Isi versi awal
+## Fitur versi 0.2.0
+
+- Sembilan modul data kependudukan dipetakan berdasarkan skema Apps Script sumber.
+- Detail modul menampilkan daftar bidang dan catatan perbedaan skema frontend/backend lama.
+- Report Studio menyediakan filter, SUM/COUNT/AVERAGE/MIN/MAX, pengurutan, logo opsional, pilihan kertas, warna header, ekspor Excel, dan cetak PDF.
+- File sumber tetap diproses secara lokal di browser.
+
+## Isi fondasi
 
 - Antarmuka responsif untuk desktop dan perangkat mobile.
 - Manifest dan service worker untuk instalasi PWA serta cache app shell.
