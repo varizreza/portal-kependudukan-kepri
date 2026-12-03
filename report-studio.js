@@ -88,7 +88,7 @@
       return result;
     });
     if (!state.rows.length) throw new Error("Tidak ada baris data setelah header.");
-    updateFilterColumns();
+    updateColumnMappings();
   }
   async function loadSelectedFile() {
     const file = $("fileInput").files && $("fileInput").files[0];
@@ -120,12 +120,39 @@
     setMatrix(XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false, blankrows: false }));
   }
   function updateFilterColumns() {
-    const options = '<option value="">Semua kolom / tanpa filter</option>' + state.headers.map(function (header) {
+    const options = '<option value="">Semua data / tanpa filter</option>' + state.headers.map(function (header) {
       return '<option value="' + esc(header) + '">' + esc(header) + '</option>';
     }).join("");
     $("filterColumn").innerHTML = options;
     $("filterColumn").disabled = false;
     $("filterValue").disabled = false;
+  }
+  function updateColumnMappings() {
+    const options = state.headers.map(function (header) {
+      return '<option value="' + esc(header) + '">' + esc(header) + '</option>';
+    }).join("");
+    $("groupBy").innerHTML = '<option value="">Tidak dikelompokkan</option>' + options;
+    const meta = function (header) {
+      const normalized = String(header).toLowerCase().replace(/[^a-z0-9]/g,"");
+      return ["tahun","semester","kode","kodewilayah","wilayah","id","no","nomor"].includes(normalized);
+    };
+    const numericHeaders = state.headers.filter(function (header) {
+      return !meta(header) && state.rows.some(function (row) { return parseNumber(row[header]) !== null; });
+    });
+    $("measureBy").innerHTML = numericHeaders.map(function (header) {
+      return '<option value="' + esc(header) + '">' + esc(header) + '</option>';
+    }).join("");
+    $("groupBy").disabled = !state.headers.length;
+    $("measureBy").disabled = !numericHeaders.length;
+    const preferredGroup = state.headers.find(function (header) {
+      return /wilayah|kabupaten|kota|daerah/i.test(header);
+    }) || state.headers.find(function (header) { return !meta(header); }) || state.headers[0];
+    if (preferredGroup) $("groupBy").value = preferredGroup;
+    if (numericHeaders.length) $("measureBy").value = numericHeaders[0];
+    $("columnChecks").innerHTML = state.headers.map(function (header,index) {
+      return '<label><input type="checkbox" value="' + esc(header) + '" ' + (index < Math.min(6,state.headers.length) ? "checked" : "") + '> ' + esc(header) + '</label>';
+    }).join("");
+    updateFilterColumns();
   }
   function injectControls() {
     if (!$("fileInput") || !$("previewBtn") || $("reportAdvancedControls")) return;
@@ -380,26 +407,7 @@
       $("sheetArea").hidden = true;
       $("headerArea").hidden = true;
       $("fileError").textContent = "";
-      $("groupBy").innerHTML = '<option value="">Pilih kolom</option>' + headers.map(function (h) {
-        return '<option value="' + esc(h) + '">' + esc(h) + '</option>';
-      }).join("");
-      $("measureBy").innerHTML = headers.filter(function (h) {
-        return state.rows.some(function (row) { return parseNumber(row[h]) !== null; });
-      }).map(function (h) {
-        return '<option value="' + esc(h) + '">' + esc(h) + '</option>';
-      }).join("");
-      $("groupBy").disabled = false;
-      $("measureBy").disabled = !$("measureBy").options.length;
-      if (headers.includes("Wilayah")) $("groupBy").value = "Wilayah";
-      const numericHeader = headers.find(function (h) {
-        return !["Tahun","Semester","Kode Wilayah","Wilayah"].includes(h) &&
-          state.rows.some(function (row) { return parseNumber(row[h]) !== null; });
-      });
-      if (numericHeader) $("measureBy").value = numericHeader;
-      $("columnChecks").innerHTML = headers.map(function (h) {
-        return '<label><input type="checkbox" value="' + esc(h) + '" checked> ' + esc(h) + '</label>';
-      }).join("");
-      updateFilterColumns();
+      updateColumnMappings();
       $("reportTitle").value = title || "DATA AGREGAT KEPENDUDUKAN";
       $("period").value = period || "";
       $("sourceNote").value = sourceNote || ("Sumber: " + state.file.name);
@@ -430,6 +438,22 @@
     $("resetBtn").addEventListener("click", function () {
       state.rows = []; state.headers = []; state.file = null; state.workbook = null;
       state.reportRows = []; state.reportHeaders = []; state.logo = "";
+      $("fileInput").value = "";
+      $("fileInfo").hidden = true;
+      $("sheetArea").hidden = true;
+      $("headerArea").hidden = true;
+      $("previewPanel").hidden = true;
+      $("groupBy").innerHTML = '<option value="">Unggah data dahulu</option>';
+      $("measureBy").innerHTML = '<option value="">Unggah data dahulu</option>';
+      $("groupBy").disabled = true;
+      $("measureBy").disabled = true;
+      $("columnChecks").innerHTML = '<small>Unggah file untuk memilih kolom.</small>';
+      $("filterColumn").innerHTML = '<option value="">Semua data / tanpa filter</option>';
+      $("filterColumn").disabled = true;
+      $("filterValue").value = "";
+      $("filterValue").disabled = true;
+      $("previewBtn").disabled = true;
+      $("fileError").textContent = "";
       if ($("logoInput")) $("logoInput").value = "";
     }, true);
     $("exportExcelBtn").addEventListener("click", exportExcel);
