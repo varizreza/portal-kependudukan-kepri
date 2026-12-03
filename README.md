@@ -35,3 +35,8 @@ Workflow ada di `.github/workflows/pages.yml`.
 3. Hubungkan dashboard ke data agregat yang telah disetujui untuk ditampilkan.
 4. Tambahkan template laporan resmi, validasi skema dan opsi ekspor.
 5. Uji keamanan, hasil agregasi, dan akses sebelum dipakai operasional.
+
+
+## Deployment
+
+GitHub Pages deployment uses the GitHub Actions workflow in `.github/workflows/pages.yml`.
