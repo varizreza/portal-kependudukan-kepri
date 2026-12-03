@@ -188,6 +188,10 @@
     connect: connect,
     ping: function () { return call("ping", {}); },
     getPublicData: function (category) { return call("publicData", category ? { category: category } : {}); },
+    getAdminData: function (category) {
+      if (!sessionToken) return Promise.reject(new Error("Login administrator diperlukan."));
+      return call("adminData", { sessionToken: sessionToken, category: category || "" });
+    },
     login: async function (username, password) {
       const result = await call("login", { username: username, password: password });
       if (result && result.success && result.token) sessionToken = result.token;
