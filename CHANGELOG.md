@@ -1,5 +1,7 @@
 # Changelog
 
+Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
+
 ## [2026-12-16] - LPP: deteksi periode otomatis dan grafik kombinasi tahunan
 
 ### Disempurnakan
@@ -22,13 +24,10 @@
 - Source backend lengkap tetap didistribusikan melalui paket Apps Script; repository ini berisi PWA shell/Report Studio dan catatan perubahan, bukan keseluruhan project Apps Script.
 - Pengujian integrasi terhadap Spreadsheet dan deployment produksi masih perlu dilakukan.
 
+
 ---
 
-# Changelog
-
-Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
-
-
+## [2026-12-16] - Laju Pertumbuhan Penduduk (LPP)
 
 ### Ditambahkan
 - Menambahkan kategori data **Laju Pertumbuhan Penduduk** pada paket backend Google Apps Script.
@@ -43,7 +42,7 @@ Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbai
 - Pola periode pada nama file seperti `_202601_` dikenali sebagai Januari 2026 / Semester I.
 
 ### File dan distribusi
-- Paket kode Apps Script disediakan sebagai `PORTAL_KEPRI_APPS_SCRIPT_LPP_TERBARU_2026-12-16.zip`.
+- Paket kode Apps Script awal disediakan sebagai `PORTAL_KEPRI_APPS_SCRIPT_LPP_TERBARU_2026-12-16.zip`.
 - Perubahan backend Apps Script ini **belum disinkronkan sebagai source code penuh ke repository publik**; repository ini tetap memuat PWA shell dan Report Studio. Paket perlu dipasang dan diuji pada salinan project Apps Script sebelum deployment produksi.
 
 ### Pengujian
@@ -52,3 +51,4 @@ Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbai
 - Validasi integritas arsip ZIP.
 - Uji integrasi akhir dengan Spreadsheet dan deployment Apps Script produksi masih diperlukan.
 
+---
