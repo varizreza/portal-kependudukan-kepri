@@ -4,6 +4,18 @@ Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbai
 
 ## [2026-12-16] - LPP: deteksi periode otomatis dan grafik kombinasi tahunan
 
+### Kolom LPP
+- Tabel Admin, form edit, dan pengaturan visibilitas dibatasi pada tepat 11 field sumber Excel: KODE, WILAYAH, enam kolom jumlah penduduk untuk dua periode, LK_LPP, PR_LPP, dan JML_LPP.
+- Kolom teknis ID, TAHUN, SEMESTER, PERIODE AWAL, dan PERIODE AKHIR tidak ditampilkan sebagai data; metadata dipakai internal untuk CRUD, filter, dan histori.
+- Kolom metadata teknis disembunyikan pada sheet database agar sebelas kolom sumber tetap menjadi kolom data yang terlihat.
+- Kolom virtual jumlah data tidak lagi ditambahkan karena duplikat dengan JML_LPP.
+- Penambahan baris LPP manual disembunyikan; data baru dimasukkan melalui Excel/CSV agar pasangan periode terdeteksi dari header.
+
+### Grafik Dashboard
+- Grafik tahunan memakai batang jumlah penduduk periode akhir dan garis LPP pada sumbu kanan terpisah.
+- Pilihan tingkat wilayah, wilayah, dan komponen Total/Laki-laki/Perempuan dipetakan langsung ke kolom sumber.
+- Bila satu tahun memiliki beberapa snapshot, periode akhir terbaru dipakai sebagai titik tahun tersebut.
+
 ### Disempurnakan
 - Import LPP membaca dua periode YYYYMM dari header Excel sebagai sumber utama, bukan meminta operator mengisi tahun/semester secara manual.
 - Tahun dan semester laporan diisi otomatis dari periode akhir; contoh header 202502 dan 202601 menghasilkan laporan tahun 2026 / Semester I.
