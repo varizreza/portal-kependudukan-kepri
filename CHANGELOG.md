@@ -1,8 +1,34 @@
 # Changelog
 
+## [2026-12-16] - LPP: deteksi periode otomatis dan grafik kombinasi tahunan
+
+### Disempurnakan
+- Import LPP membaca dua periode YYYYMM dari header Excel sebagai sumber utama, bukan meminta operator mengisi tahun/semester secara manual.
+- Tahun dan semester laporan diisi otomatis dari periode akhir; contoh header 202502 dan 202601 menghasilkan laporan tahun 2026 / Semester I.
+- Pemetaan kolom periode L/P/JML diperbaiki dan validasi bulan 01–12 diterapkan pada kedua periode.
+- Antrean import bertahap diperkuat agar file dapat ditambahkan satu per satu dari folder berbeda, lalu diproses melalui satu tombol Import Semua.
+- Tabel Admin dimuat ulang setelah import selesai.
+
+### Grafik Dashboard
+- Grafik LPP menggunakan kombinasi batang dan garis: batang menunjukkan jumlah penduduk pada setiap snapshot periode, sedangkan garis menunjukkan persentase LPP pada periode akhir.
+- Jumlah penduduk menggunakan sumbu Y kiri dan persentase LPP menggunakan sumbu Y kanan.
+- Disediakan filter tingkat wilayah, wilayah spesifik, serta komponen Total/Laki-laki/Perempuan.
+- Grafik merangkai semua pasangan periode historis yang tersedia. Satu file contoh dengan dua periode akan menampilkan dua snapshot populasi dan satu nilai laju pada periode akhir; unggahan periode selanjutnya akan menambah riwayat.
+
+### Pengujian dan distribusi
+- Parser aktual diuji dengan contoh workbook Bintan: 202502 → 202601, tahun 2026 / Semester I, penduduk awal 184631, penduduk akhir 186644, dan JML_LPP 0,54%.
+- Pemeriksaan sintaks backend dan JavaScript frontend serta integritas ZIP lulus.
+- Paket Apps Script terbaru disediakan sebagai `PORTAL_KEPRI_APPS_SCRIPT_LPP_TREND_OTOMATIS_2026-12-16.zip`.
+- Source backend lengkap tetap didistribusikan melalui paket Apps Script; repository ini berisi PWA shell/Report Studio dan catatan perubahan, bukan keseluruhan project Apps Script.
+- Pengujian integrasi terhadap Spreadsheet dan deployment produksi masih perlu dilakukan.
+
+---
+
+# Changelog
+
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
-## [2026-12-16] - Laju Pertumbuhan Penduduk (LPP)
+
 
 ### Ditambahkan
 - Menambahkan kategori data **Laju Pertumbuhan Penduduk** pada paket backend Google Apps Script.
@@ -25,6 +51,4 @@ Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbai
 - Pemeriksaan pemetaan header serta parsing angka desimal LPP.
 - Validasi integritas arsip ZIP.
 - Uji integrasi akhir dengan Spreadsheet dan deployment Apps Script produksi masih diperlukan.
-
----
 
