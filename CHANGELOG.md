@@ -39,7 +39,7 @@ Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbai
 ### Catatan data
 - Angka laju pertumbuhan diambil dari kolom LPP pada sumber; persentase tidak dijumlahkan antarwilayah.
 - Untuk agregasi kecamatan/kabupaten, gunakan baris agregat pada sumber, bukan menjumlahkan persentase desa/kelurahan.
-- Pola periode pada nama file seperti `_202601_` dikenali sebagai Januari 2026 / Semester I.
+- Kode periode YYYYMM pada header sumber, seperti `202601`, dikenali sebagai Januari 2026 / Semester I.
 
 ### File dan distribusi
 - Paket kode Apps Script awal disediakan sebagai `PORTAL_KEPRI_APPS_SCRIPT_LPP_TERBARU_2026-12-16.zip`.
