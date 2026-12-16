@@ -2,6 +2,27 @@
 
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
+## [2026-12-16] - Performa grafik LPP Dashboard
+
+### Perbaikan
+- Endpoint `getLajuPertumbuhanDashboardData()` tidak lagi memanggil `getCategoryData()` / `fetchAllData()` yang dapat membaca seluruh kategori kependudukan.
+- Backend membaca langsung sheet `Data_LajuPertumbuhan` dalam satu operasi batch dan mengirim hanya field yang diperlukan grafik.
+- Data grafik diringkas menjadi satu snapshot periode akhir terbaru per kode wilayah per tahun.
+- Hasil ringkas disimpan di Script Cache selama 10 menit dengan key berdasarkan versi cache data agar perubahan CRUD/impor tidak memakai hasil lama.
+- Frontend mencegah request histori ganda yang sedang berjalan dan tidak memuat ulang data hanya karena filter tahun/semester Dashboard umum berubah.
+- Chart.js tidak dihancurkan/dibuat ulang jika data, wilayah, dan komponen grafik tidak berubah.
+- Menambahkan tombol **Muat Ulang** dan informasi jumlah titik, jumlah baris sumber, serta waktu baca server.
+- Versi konfigurasi Apps Script dinaikkan menjadi 5.5.
+
+### Pengujian dan distribusi
+- Simulasi backend memastikan sheet hanya dibaca sekali pada request awal, request berikutnya mendapat cache hit, dan force refresh membaca ulang.
+- Simulasi frontend memastikan request paralel identik dideduplikasi.
+- Seluruh file `.gs` dan seluruh blok JavaScript inline yang diperiksa lulus `node --check`; integritas ZIP lulus.
+- Paket Apps Script: `PORTAL_KEPRI_APPS_SCRIPT_LPP_PERFORMA_FIX_2026-12-16.zip`.
+- Source backend lengkap tetap disediakan melalui paket Apps Script; repository publik ini mencatat perubahan pada `CHANGELOG.md`, sedangkan pengujian Spreadsheet/deployment produksi masih diperlukan.
+
+---
+
 ## [2026-12-16] - LPP: kolom Excel tepat 11 field dan grafik kombinasi tahunan
 
 ### Kolom Admin dan database
