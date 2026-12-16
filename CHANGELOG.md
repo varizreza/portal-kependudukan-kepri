@@ -2,6 +2,35 @@
 
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
+## [2026-12-16] - LPP: histori per semester dan pembanding rentang periode
+
+### Perubahan struktur Spreadsheet
+- Mengubah penyimpanan LPP dari satu baris berisi PERIODE AWAL/PERIODE AKHIR menjadi histori panjang: satu baris per kombinasi KODE + PERIODE (YYYYMM).
+- Saat Excel dua-periode diimpor, setiap wilayah dipecah menjadi dua snapshot. Jumlah penduduk dicatat pada periode masing-masing; LK_LPP, PR_LPP, dan JML_LPP dari sumber dilekatkan pada periode akhir pasangan.
+- Jika periode yang sama diimpor kembali sebagai periode awal pada file berikutnya, data jumlah penduduk diperbarui tetapi nilai LPP yang sudah ada tetap dipertahankan.
+- Impor memakai upsert KODE + PERIODE agar pengunggahan ulang tidak membuat baris ganda.
+- Migrasi otomatis disiapkan untuk sheet lama dengan format PERIODE AWAL/PERIODE AKHIR. Data lama dipetakan dahulu sebelum sheet ditulis ulang; nilai LPP lama tetap pada periode akhir.
+- Kolom teknis ID, TAHUN, dan SEMESTER tetap internal dan disembunyikan. PERIODE adalah kode waktu yang dibaca dari suffix header Excel, bukan indikator demografi tambahan.
+
+### Dashboard
+- Selector Periode awal dan Periode akhir menyediakan pembanding histori lintas semester/periode.
+- Grafik merender semua snapshot dalam rentang terpilih: batang untuk jumlah penduduk dan garis untuk LPP sumber, memakai sumbu kiri/kanan terpisah.
+- Titik LPP yang belum tersedia tetap kosong/null, bukan disajikan sebagai nol.
+
+### Performa dan cache
+- Cache endpoint histori dinaikkan ke V4 untuk menghindari data format lama.
+- Migrasi otomatis menginvalidasi cache data aplikasi.
+- Fallback migrasi untuk data lama yang sudah menyerupai format histori diperbaiki.
+
+### Pengujian dan distribusi
+- Kedua workbook Bintan diuji dan masing-masing menghasilkan 124 snapshot (62 wilayah × 2 periode).
+- Uji migrasi format lama, upsert, re-import tanpa duplikasi, pelestarian nilai LPP pada periode yang kembali menjadi periode awal, dan endpoint/cache lulus.
+- Semua file Apps Script dan blok JavaScript HTML yang diperiksa lulus syntax check; integritas ZIP lulus.
+- Paket Apps Script: `PORTAL_KEPRI_APPS_SCRIPT_LPP_HISTORI_PER_SEMESTER_2026-12-16.zip`.
+- Pengujian menggunakan mock Sheet/Cache lokal; deployment dan migrasi Spreadsheet produksi belum dilakukan.
+
+---
+
 ## [2026-12-16] - Performa grafik LPP Dashboard
 
 ### Perbaikan
