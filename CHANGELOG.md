@@ -2,42 +2,31 @@
 
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
-## [2026-12-16] - LPP: deteksi periode otomatis dan grafik kombinasi tahunan
+## [2026-12-16] - LPP: kolom Excel tepat 11 field dan grafik kombinasi tahunan
 
-### Kolom LPP
-- Tabel Admin, form edit, dan pengaturan visibilitas dibatasi pada tepat 11 field sumber Excel: KODE, WILAYAH, enam kolom jumlah penduduk untuk dua periode, LK_LPP, PR_LPP, dan JML_LPP.
-- Kolom teknis ID, TAHUN, SEMESTER, PERIODE AWAL, dan PERIODE AKHIR tidak ditampilkan sebagai data; metadata dipakai internal untuk CRUD, filter, dan histori.
-- Kolom metadata teknis disembunyikan pada sheet database agar sebelas kolom sumber tetap menjadi kolom data yang terlihat.
-- Kolom virtual jumlah data tidak lagi ditambahkan karena duplikat dengan JML_LPP.
-- Penambahan baris LPP manual disembunyikan; data baru dimasukkan melalui Excel/CSV agar pasangan periode terdeteksi dari header.
+### Kolom Admin dan database
+- Tabel Admin, form edit, dan pengaturan visibilitas dibatasi pada tepat 11 kolom sumber Excel: `KODE`, `WILAYAH`, enam kolom jumlah penduduk untuk dua periode, `LK_LPP`, `PR_LPP`, dan `JML_LPP`.
+- Kolom virtual jumlah data tidak ditambahkan karena akan menduplikasi `JML_LPP`.
+- Metadata teknis ID, tahun/semester laporan, serta pasangan periode tidak ditampilkan sebagai kolom data. Metadata digunakan internal untuk CRUD, filter, dan histori; kolom teknis disembunyikan pada sheet database.
+- Penambahan baris LPP manual disembunyikan. Data baru dimasukkan melalui impor Excel/CSV agar periode dibaca langsung dari header.
 
-### Grafik Dashboard
-- Grafik tahunan memakai batang jumlah penduduk periode akhir dan garis LPP pada sumbu kanan terpisah.
-- Pilihan tingkat wilayah, wilayah, dan komponen Total/Laki-laki/Perempuan dipetakan langsung ke kolom sumber.
-- Bila satu tahun memiliki beberapa snapshot, periode akhir terbaru dipakai sebagai titik tahun tersebut.
-
-### Disempurnakan
-- Import LPP membaca dua periode YYYYMM dari header Excel sebagai sumber utama, bukan meminta operator mengisi tahun/semester secara manual.
-- Tahun dan semester laporan diisi otomatis dari periode akhir; contoh header 202502 dan 202601 menghasilkan laporan tahun 2026 / Semester I.
-- Pemetaan kolom periode L/P/JML diperbaiki dan validasi bulan 01–12 diterapkan pada kedua periode.
-- Antrean import bertahap diperkuat agar file dapat ditambahkan satu per satu dari folder berbeda, lalu diproses melalui satu tombol Import Semua.
-- Tabel Admin dimuat ulang setelah import selesai.
+### Import otomatis
+- Import membaca dua periode `YYYYMM` dari header Excel, misalnya `202402` → `202501` atau `202502` → `202601`.
+- Tahun dan semester laporan diisi otomatis dari periode akhir; contoh `202601` menghasilkan tahun 2026 / Semester I.
+- Enam kolom jumlah penduduk dan tiga kolom LPP dipetakan ke 11 field sumber; nilai LPP digunakan apa adanya dan tidak dijumlahkan antarwilayah.
+- Antrean impor memungkinkan file ditambahkan satu per satu dari folder berbeda, kemudian disimpan melalui satu tombol **Import Semua**.
 
 ### Grafik Dashboard
-- Grafik LPP menggunakan kombinasi batang dan garis: batang menunjukkan jumlah penduduk pada setiap snapshot periode, sedangkan garis menunjukkan persentase LPP pada periode akhir.
-- Jumlah penduduk menggunakan sumbu Y kiri dan persentase LPP menggunakan sumbu Y kanan.
-- Disediakan filter tingkat wilayah, wilayah spesifik, serta komponen Total/Laki-laki/Perempuan.
-- Grafik merangkai semua pasangan periode historis yang tersedia. Satu file contoh dengan dua periode akan menampilkan dua snapshot populasi dan satu nilai laju pada periode akhir; unggahan periode selanjutnya akan menambah riwayat.
+- Grafik tahunan memakai batang jumlah penduduk pada periode akhir dan garis persentase LPP dengan sumbu Y kiri/kanan terpisah.
+- Filter tersedia untuk tingkat wilayah, wilayah spesifik, serta komponen Total/Laki-laki/Perempuan.
+- Bila ada beberapa snapshot periode akhir dalam tahun yang sama, periode akhir terbaru dipakai untuk tahun tersebut.
 
 ### Pengujian dan distribusi
-- Parser aktual diuji dengan contoh workbook Bintan: 202502 → 202601, tahun 2026 / Semester I, penduduk awal 184631, penduduk akhir 186644, dan JML_LPP 0,54%.
-- Pemeriksaan sintaks backend dan JavaScript frontend serta integritas ZIP lulus.
-- Paket Apps Script terbaru disediakan sebagai `PORTAL_KEPRI_APPS_SCRIPT_LPP_TREND_OTOMATIS_2026-12-16.zip`.
-- Source backend lengkap tetap didistribusikan melalui paket Apps Script; repository ini berisi PWA shell/Report Studio dan catatan perubahan, bukan keseluruhan project Apps Script.
-- Pengujian integrasi terhadap Spreadsheet dan deployment produksi masih perlu dilakukan.
-
-
----
+- Dua workbook Bintan diuji: pasangan periode `202402 → 202501` dan `202502 → 202601`; masing-masing berisi tepat 11 kolom.
+- Parser, deteksi periode, pemetaan field, label dinamis kolom Admin, dan grafik kombinasi diperiksa secara lokal.
+- Pemeriksaan sintaks seluruh file backend dan blok JavaScript HTML serta integritas ZIP lulus.
+- Paket Apps Script terbaru: `PORTAL_KEPRI_APPS_SCRIPT_LPP_11_KOLOM_EXCEL_2026-12-16.zip`.
+- Source backend Apps Script lengkap didistribusikan melalui ZIP dan belum disinkronkan ke source code penuh repository publik; integrasi produksi belum dilakukan.
 
 ## [2026-12-16] - Laju Pertumbuhan Penduduk (LPP)
 
