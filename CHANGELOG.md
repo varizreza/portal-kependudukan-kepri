@@ -2,19 +2,21 @@
 
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
-## [2026-12-17] - Konsolidasi CSS dan Service Worker v29
+## [2026-12-17] - Konsolidasi CSS dan optimasi startup Service Worker v30
 
 ### PWA / GitHub Pages
 - Menggabungkan stylesheet shell PWA ke satu aset `app.css`; `index.html` hanya memuat file tersebut.
 - Menghapus file CSS lama `styles.css`, `enhancements.css`, dan `portal-frame.css` setelah memastikan tidak ada referensi aktif pada HTML, JavaScript, README, atau workflow repository.
 - Preconnect ke `script.google.com` dan `script.googleusercontent.com` dipertahankan tanpa atribut `crossorigin`; entri `dns-prefetch` ganda dihapus.
-- Service Worker dinaikkan menjadi `portal-kepri-shell-v29` dan precache menggunakan `app.css`, bukan tiga stylesheet lama.
+- Service Worker dinaikkan menjadi `portal-kepri-shell-v30` dan precache menggunakan `app.css`, bukan tiga stylesheet lama.
+- Registrasi Service Worker dipindahkan dari event `window.load` ke `DOMContentLoaded` agar tidak menunggu iframe Apps Script selesai dimuat.
+- Entri root `./` yang menduplikasi `./index.html` di daftar precache dihapus.
 - Strategi navigasi tetap menyajikan shell cache terlebih dahulu, lalu memperbarui cache di latar belakang.
 
 ### Pemeriksaan
 - Referensi stylesheet aktif diverifikasi: hanya `./app.css` dari `index.html`.
 - Ketiga stylesheet lama tidak lagi direferensikan sebelum dihapus.
-- GitHub Actions deploy setelah perubahan pengguna sebelumnya berhasil pada commit `9c58634f`; deployment untuk penghapusan file dan changelog menunggu hasil workflow terbaru.
+- Commit optimasi terbaru: `a83bb0e4`; deployment GitHub Pages perlu dipastikan melalui GitHub Actions.
 
 ---
 
