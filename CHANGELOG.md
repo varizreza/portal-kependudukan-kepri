@@ -2,6 +2,33 @@
 
 Catatan perubahan Portal Data Kependudukan Kepri. Setiap pembaruan fitur, perbaikan, atau perubahan struktur dicatat di bagian paling atas.
 
+## [2026-12-17] - Optimasi startup PWA dan Apps Script (v5.8)
+
+### PWA / GitHub Pages
+- Service Worker dinaikkan ke `portal-kepri-shell-v28`; navigasi menyajikan `index.html` dari cache lebih dahulu, lalu memperbarui salinan cache dari jaringan di latar belakang.
+- Shell tetap menggunakan cache-first untuk aset statis same-origin.
+- `index.html` menambahkan preconnect/dns-prefetch ke origin Google Apps Script untuk mempercepat pembukaan iframe aplikasi sumber.
+- GitHub Actions deployment Pages berhasil untuk commit `04474c89`.
+
+### Google Apps Script
+- `Index.html`: menunda pemuatan jQuery/Bootstrap dengan `defer`; menghapus Chart.js, SweetAlert2, XLSX, DataTables, dan Leaflet dari jalur blocking awal.
+- `Script.html`: menambahkan lazy loader pustaka opsional dengan Promise bersama. Chart.js dimuat setelah tabel/first paint, XLSX ketika impor Excel dipakai, Leaflet saat GIS dibuka, dan DataTables saat tabel diperlukan.
+- Menambahkan helper asynchronous `parseExcelFile()` untuk membaca XLSX saat diperlukan.
+- Startup pertama hanya mengambil data kategori Dashboard yang aktif melalui `getDashboardPrimaryData()`; ringkasan KK/KTP/KIA dimuat setelah tabel utama tampil melalui `getDashboardSummaryFilteredData()`.
+- Pengambilan opsi tahun/semester kategori digabung, sedangkan sinkronisasi jam server, validasi sesi yang hanya diperlukan saat token tersimpan, dan pelacakan pengunjung ditunda.
+- `code.gs`: menambahkan endpoint slice data utama dan slice kartu ringkasan; memo versi cache per eksekusi mengurangi pembacaan Script Properties berulang.
+- `Utils.gs`: invalidasi cache mereset memo versi data. `Config.gs` dinaikkan ke `5.8 Startup Performance Optimization`.
+- Login tetap menangani kondisi tombol ditekan sebelum SweetAlert selesai dimuat.
+
+### Pengujian dan distribusi
+- Syntax check: 10 file `.gs` dan blok JavaScript HTML yang diperiksa lulus.
+- Smoke test: helper periode membaca range B:C sekali (cache hit tidak membaca ulang); endpoint data utama hanya mengambil kategori aktif; endpoint ringkasan hanya mengambil KK/KTP/KIA.
+- Pemeriksaan statis memastikan pustaka berat tidak lagi berada di jalur awal Index.
+- Source Apps Script lengkap disediakan terpisah melalui paket `PORTAL_KEPRI_APPS_SCRIPT_OPTIMASI_STARTUP_2026-12-17.zip`; kode backend belum otomatis disinkronkan ke repository publik ini.
+- Pengujian dilakukan secara lokal. Waktu buka nyata pada jaringan dan Spreadsheet produksi belum diukur.
+
+---
+
 ## [2026-12-16] - LPP: histori per semester dan pembanding rentang periode
 
 ### Perubahan struktur Spreadsheet
