@@ -150,9 +150,14 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
-    window.addEventListener("load", function () {
-      if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(function (e) { console.warn("Service worker:", e); });
-    });
+    // Register after the document is parsed; do not wait for the Apps Script iframe's load event.
+    document.addEventListener("DOMContentLoaded", function () {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(function (error) {
+          console.warn("Service worker:", error);
+        });
+      }
+    }, { once: true });
   </script>
 </body>
 </html>
